@@ -6,7 +6,7 @@ library(furrr)
 proj_crs <- "+proj=aea +lon_0=-94.5 +lat_1=21.5 +lat_2=47.5 +lat_0=34.5 +datum=WGS84 +units=m +no_defs"
 urban_rast <- here::here("Data/Input/urban_raster_latlong.grd")
 directory <- "/Volumes/MEDIA/CHELSA"
-predict_string <- "~/Documents/Very_Large_Data/predictors/CHELSA/predictors_"
+predict_string <- "~/Documents/Very_Large_Data/mgsim/chelsa_predictors/predictors_"
 finch_region <- qs2::qs_read(here::here("Data/Input/finch_region.qs2"))
 process_data <- function(y) {
   library(terra)

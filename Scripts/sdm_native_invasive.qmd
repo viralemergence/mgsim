@@ -19,27 +19,28 @@ library(paletteer)
 library(furrr)
 library(DALEX)
 library(climateStability)
+library(cowplot)
 conflict_prefer_all("dplyr", quiet = T)
 i_am("Scripts/sdm_native_invasive.qmd")
-data.dir <- "~/Documents/Very_Large_Data"
+data.dir <- "~/Documents/Very_Large_Data/mgsim"
 proj_crs <- "+proj=aea +lon_0=-94.5 +lat_1=21.5 +lat_2=47.5 +lat_0=34.5 +datum=WGS84 +units=m +no_defs"
 wgs84 <- "GEOGCRS[\"WGS 84\",\n    DATUM[\"World Geodetic System 1984\",\n        ELLIPSOID[\"WGS 84\",6378137,298.257223563,\n            LENGTHUNIT[\"metre\",1]],\n        ID[\"EPSG\",6326]],\n    PRIMEM[\"Greenwich\",0,\n        ANGLEUNIT[\"degree\",0.0174532925199433],\n        ID[\"EPSG\",8901]],\n    CS[ellipsoidal,2],\n        AXIS[\"longitude\",east,\n            ORDER[1],\n            ANGLEUNIT[\"degree\",0.0174532925199433,\n                ID[\"EPSG\",9122]]],\n        AXIS[\"latitude\",north,\n            ORDER[2],\n            ANGLEUNIT[\"degree\",0.0174532925199433,\n                ID[\"EPSG\",9122]]]]"
-finch_region <- qs::qread(here::here("Data/Input/finch_region.qs"))
+finch_region <- qs2::qs_read(here::here("Data/Input/finch_region.qs2"))
 ts <- 1940:2016
-hofi_sample <- vroom(file.path(data.dir, "hofi_gbif_qc.tsv")) %>% 
-  filter(year < 2017) %>% 
-  # filter(decimallongitude>-128, decimallongitude<(-61), 
-  #        decimallatitude>15, decimallatitude<54, year<2018) %>% 
+hofi_sample <- vroom(file.path(data.dir, "sdm/hofi_gbif_qc.tsv")) %>%
+  filter(year < 2017) %>%
+  # filter(decimallongitude>-128, decimallongitude<(-61),
+  #        decimallatitude>15, decimallatitude<54, year<2018) %>%
   group_by(year) %>% group_split()
-points <- hofi_sample %>% map(~select(., decimallongitude, decimallatitude)) %>% 
-  map(sf_project, from = wgs84, to = proj_crs) %>% 
-  map(as.data.frame) %>% 
-  map(set_names, nm = c("x", "y")) %>% 
-  map(~mutate(., Range = if_else(x<(-373881), "Native", "Invasive"))) %>% 
-  set_names(ts) %>% 
+points <- hofi_sample %>% map(~select(., decimallongitude, decimallatitude)) %>%
+  map(sf_project, from = wgs84, to = proj_crs) %>%
+  map(as.data.frame) %>%
+  map(set_names, nm = c("x", "y")) %>%
+  map(~mutate(., Range = if_else(x<(-373881), "Native", "Invasive"))) %>%
+  set_names(ts) %>%
   identity()
 template <- rast(finch_region$region_raster)
-col_names <- 1:19 %>% as.character() %>% map(~paste0("bio", .)) %>% 
+col_names <- 1:19 %>% as.character() %>% map(~paste0("bio", .)) %>%
   append("urban") %>% flatten_chr()
 ```
 
@@ -57,14 +58,14 @@ To prepare my data for modeling, I will need to complete the following steps:
 4.  pair everything with environmental data
 
 ```{r map native and invasive data}
-native <- map2(hofi_sample, points, bind_cols) %>% 
-  map(~filter(., x > -3741268, x < 3725142, y > -2277277, y < 2638496)) %>% 
-  map(~filter(., Range == "Native")) %>% 
+native <- map2(hofi_sample, points, bind_cols) %>%
+  map(~filter(., x > -3741268, x < 3725142, y > -2277277, y < 2638496)) %>%
+  map(~filter(., Range == "Native")) %>%
   map(st_as_sf, coords = c("x", "y"), crs = st_crs(proj_crs), remove = F)
-invasive <- map2(hofi_sample, points, bind_cols) %>% 
-  map(~filter(., x > -3741268, x < 3725142, y > -2277277, y < 2638496)) %>% 
-  map(~filter(., Range == "Invasive")) %>% 
-  map(st_as_sf, coords = c("x", "y"), crs = st_crs(proj_crs), remove = F) %>% 
+invasive <- map2(hofi_sample, points, bind_cols) %>%
+  map(~filter(., x > -3741268, x < 3725142, y > -2277277, y < 2638496)) %>%
+  map(~filter(., Range == "Invasive")) %>%
+  map(st_as_sf, coords = c("x", "y"), crs = st_crs(proj_crs), remove = F) %>%
   identity()
 ggplot() +
   geom_spatraster(data = template) +
@@ -83,13 +84,13 @@ ggplot() +
 It is a little difficult to imagine how to generate pseudo-absences when there is such a density of presences. But let's do some thinning first.
 
 ```{r spatiotemporal thinning}
-native_thin <- native %>% 
+native_thin <- native %>%
   map(thin_by_cell, raster = template, coords = c("x", "y"))
-invasive_thin <- invasive %>% 
+invasive_thin <- invasive %>%
   map(thin_by_cell, raster = template, coords = c("x", "y"))
-native_abs <- native_thin %>% bind_rows() %>% 
-  sample_pseudoabs(raster = template %>% 
-                     crop(ext(-2448618, -373881, -2277277, 2638496)), 
+native_abs <- native_thin %>% bind_rows() %>%
+  sample_pseudoabs(raster = template %>%
+                     crop(ext(-2448618, -373881, -2277277, 2638496)),
                    coords = c("X", "Y"),
                    n = 1000, method = c("dist_min", 50000), return_pres = F)
 ggplot() +
@@ -98,8 +99,8 @@ ggplot() +
   geom_sf(native_abs, mapping = aes(col=class), alpha = 0.4) +
   ggtitle("Native Range") +
   scale_color_paletteer_d(`"nbapalettes::sixers_retro"`)
-invasive_abs <- invasive_thin %>% bind_rows() %>% 
-  sample_pseudoabs(raster = template %>% 
+invasive_abs <- invasive_thin %>% bind_rows() %>%
+  sample_pseudoabs(raster = template %>%
                      crop(ext(-373881, 3725142, -2277277, 2638496)),
                    coords = c("X", "Y"),
                    n = 6300, method = c("dist_min", 50000), return_pres = F)
@@ -114,28 +115,28 @@ ggplot() +
 Now I need to pair these presences and pseudo-absences with my environmental predictors, which are the 19 bioclim variables plus a land use change index.
 
 ```{r extract climate data}
-native_points <- native_thin %>% map(~transmute(., class = "presence")) %>% 
+native_points <- native_thin %>% map(~transmute(., class = "presence")) %>%
   map2(replicate(77, slice_sample(native_abs, n = 100), simplify = F), bind_rows)
-invasive_points <- invasive_thin %>% map(~transmute(., class = "presence")) %>% 
+invasive_points <- invasive_thin %>% map(~transmute(., class = "presence")) %>%
   map2(replicate(77, slice_sample(invasive_abs, n = 100), simplify = F), bind_rows)
-files2 <- list.files("~/Documents/Very_Large_Data/predictors/CHELSA",
+files2 <- list.files("~/Documents/Very_Large_Data/mgsim/chelsa_predictors",
                      pattern = "^predictors_.+",
-                     full.names = T) %>% 
+                     full.names = T) %>%
   keep(str_detect, pattern = "\\.grd$") %>% set_names(ts)
 plan(multisession)
 native_extract <- future_map2(files2, native_points, function(f, p) {
   r <- rast(f); terra::extract(r, p, ID = F)
-}, .options = furrr_options(seed = T)) %>% 
-  map(~set_names(., col_names)) %>% 
-  map2(native_points, bind_cols) %>% 
-  list_rbind(names_to = "Year") %>% 
+}, .options = furrr_options(seed = T)) %>%
+  map(~set_names(., col_names)) %>%
+  map2(native_points, bind_cols) %>%
+  list_rbind(names_to = "Year") %>%
   st_as_sf(sf_column_name = "geometry")
 invasive_extract <- future_map2(files2, invasive_points, function(f, p) {
   r <- rast(f); terra::extract(r, p, ID = F)
-}, .options = furrr_options(seed = T)) %>% 
-  map(~set_names(., col_names)) %>% 
-  map2(invasive_points, bind_cols) %>% 
-  list_rbind(names_to = "Year") %>% 
+}, .options = furrr_options(seed = T)) %>%
+  map(~set_names(., col_names)) %>%
+  map2(invasive_points, bind_cols) %>%
+  list_rbind(names_to = "Year") %>%
   st_as_sf(sf_column_name = "geometry")
 native_extract %>% select(-Year) %>% plot_pres_vs_bg(class)
 ```
@@ -153,8 +154,8 @@ invasive_extract %>% select(-Year) %>% plot_pres_vs_bg(class)
 Here we can see the randomly assigned spatial cross-validation folds:
 
 ```{r fit native sdm}
-native_rec <- native_extract %>% 
-  select(-Year) %>% 
+native_rec <- native_extract %>%
+  select(-Year) %>%
   recipe(formula = class ~ .)
 native_models <- workflow_set(
   preproc = list(default = native_rec),
@@ -163,7 +164,7 @@ native_models <- workflow_set(
     gbm = sdm_spec_boost_tree()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 native_cv <- spatial_block_cv(native_extract, v = 5, method = "random")
 autoplot(native_cv)
@@ -187,18 +188,18 @@ Let's see the fit of the best models to the presence records across the whole ra
 ```{r predictions native}
 native_ensemble <- simple_ensemble() %>%
   add_member(native_models, metric = "tss_max")
-native_ensemble <- qs::qread(here("Data/Input/native_sdm_ensemble.qs")) %>% 
+native_ensemble <- qs::qread(here("Data/Input/native_sdm_ensemble.qs")) %>%
   calib_class_thresh(class_thresh = "tss_max",
                      metric_thresh = c("tss_max", 0.7))
-predict_ni_2017 <- native_ensemble %>% 
+predict_ni_2017 <- native_ensemble %>%
   predict_raster(
-    rast("~/Documents/Very_Large_Data/predictors/predictors_2017.grd") %>% 
-      `names<-`(col_names), 
+    rast("~/Documents/Very_Large_Data/mgsim/era5_predictors/predictors_2017.grd") %>%
+      `names<-`(col_names),
     type = "class",
     fun = "weighted_mean",
     class_thresh = c("tss_max"),
     metric_thresh = c("tss_max", 0.7))
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict_ni_2017, aes(fill = binary_weighted_mean)) +
   scale_fill_paletteer_d(`"calecopal::superbloom3"`) +
   geom_sf(data = native_extract %>% filter(class == "presence",
@@ -206,15 +207,15 @@ ggplot() +
   geom_sf(data = invasive_extract %>% filter(class == "presence",
                                              Year == "2017"), alpha = 0.1) +
   ggtitle("2017")
-predict_ni_1940 <- native_ensemble %>% 
+predict_ni_1940 <- native_ensemble %>%
   predict_raster(
-    rast("~/Documents/Very_Large_Data/predictors/predictors_1940.grd") %>% 
-      `names<-`(col_names), 
+    rast("~/Documents/Very_Large_Data/mgsim/era5_predictors/predictors_1940.grd") %>%
+      `names<-`(col_names),
     type = "class",
     fun = "weighted_mean",
     class_thresh = c("tss_max"),
     metric_thresh = c("tss_max", 0.7))
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict_ni_1940, aes(fill = binary_weighted_mean)) +
   scale_fill_paletteer_d(`"calecopal::superbloom3"`) +
   geom_sf(data = native_extract %>% filter(class == "presence",
@@ -233,8 +234,8 @@ The model does quite well, though it does over-predict presence in southern Mexi
 Here we can see the randomly assigned spatial cross-validation folds:
 
 ```{r prep invasive sdm}
-invasive_rec <- invasive_extract %>% 
-  select(-Year) %>% 
+invasive_rec <- invasive_extract %>%
+  select(-Year) %>%
   recipe(formula = class ~ .)
 invasive_models <- workflow_set(
   preproc = list(default = invasive_rec),
@@ -243,7 +244,7 @@ invasive_models <- workflow_set(
     gbm = sdm_spec_boost_tree()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 invasive_cv <- spatial_block_cv(invasive_extract, v = 5, method = "random")
 autoplot(invasive_cv)
@@ -252,11 +253,11 @@ autoplot(invasive_cv)
 Here I compare the results from different SDM specifications:
 
 ```{r tune invasive sdm}
-# invasive_models <- invasive_models %>% 
-#    workflow_map("tune_grid", resamples = invasive_cv, grid = 20, 
-#                 metrics = sdm_metric_set(),
-#                 verbose = TRUE)
-# autoplot(invasive_models)
+invasive_models <- invasive_models %>%
+   workflow_map("tune_grid", resamples = invasive_cv, grid = 20,
+                metrics = sdm_metric_set(),
+                verbose = TRUE)
+autoplot(invasive_models)
 ```
 
 ## Predict
@@ -264,23 +265,24 @@ Here I compare the results from different SDM specifications:
 Let's see the fit of the best models to the presence records across the whole range.
 
 ```{r predictions invasive}
-# invasive_ensemble <- simple_ensemble() %>%
-#   add_member(invasive_models, metric = "tss_max")
-invasive_ensemble <- qs::qread(here("Data/Input/invasive_sdm_ensemble.qs")) %>% 
+invasive_ensemble <- simple_ensemble() %>%
+  add_member(invasive_models, metric = "tss_max")
+qs2::qs_save(invasive_ensemble, here("Data/Input/invasive_sdm_ensemble.qs2"))
+invasive_ensemble <- qs2::qs_read(here("Data/Input/invasive_sdm_ensemble.qs2")) %>%
   calib_class_thresh(class_thresh = "tss_max",
                      metric_thresh = c("tss_max", 0.7))
-predict_in_2017 <- invasive_ensemble %>% 
+predict_in_2017 <- invasive_ensemble %>%
   predict_raster(
-    rast("~/Documents/Very_Large_Data/predictors/predictors_2017.grd") %>% 
-      `names<-`(col_names), 
+    rast("~/Documents/Very_Large_Data/mgsim/era5_predictors/predictors_2017.grd") %>%
+      `names<-`(col_names),
     type = "class",
     fun = "weighted_mean",
     class_thresh = c("tss_max"),
     metric_thresh = c("tss_max", 0.7))
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict_in_2017, aes(fill = binary_weighted_mean)) +
   scale_fill_paletteer_d(`"calecopal::superbloom3"`)
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict_in_2017, aes(fill = binary_weighted_mean)) +
   scale_fill_paletteer_d(`"calecopal::superbloom3"`) +
   geom_sf(data = native_extract %>% filter(class == "presence",
@@ -288,18 +290,18 @@ ggplot() +
   geom_sf(data = invasive_extract %>% filter(class == "presence",
                                              Year == "2017"), alpha = 0.1) +
   ggtitle("2017")
-predict_in_1940 <- invasive_ensemble %>% 
+predict_in_1940 <- invasive_ensemble %>%
   predict_raster(
-    rast("~/Documents/Very_Large_Data/predictors/predictors_1940.grd") %>% 
-      `names<-`(col_names), 
+    rast("~/Documents/Very_Large_Data/mgsim/era5_predictors/predictors_1940.grd") %>%
+      `names<-`(col_names),
     type = "class",
     fun = "weighted_mean",
     class_thresh = c("tss_max"),
     metric_thresh = c("tss_max", 0.7))
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict_in_1940, aes(fill = binary_weighted_mean)) +
   scale_fill_paletteer_d(`"calecopal::superbloom3"`)
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict_in_1940, aes(fill = binary_weighted_mean)) +
   scale_fill_paletteer_d(`"calecopal::superbloom3"`) +
   geom_sf(data = native_extract %>% filter(class == "presence",
@@ -319,7 +321,7 @@ Now I can look statistically at how much the predictions from the native and inv
 plan(sequential)
 invasive_predict <- files2 %>% future_map(function(f) {
   r <- rast(f) %>% `names<-`(col_names)
-  p <- invasive_ensemble %>% 
+  p <- invasive_ensemble %>%
     predict_raster(
       r,
       fun = "weighted_mean",
@@ -327,21 +329,21 @@ invasive_predict <- files2 %>% future_map(function(f) {
 }, .options = furrr_options(seed = T))
 native_predict <- files2 %>% future_map(function(f) {
   r <- rast(f) %>% `names<-`(col_names)
-  p <- native_ensemble %>% 
+  p <- native_ensemble %>%
     predict_raster(
       r,
       fun = "weighted_mean",
       metric_thresh = c("tss_max", 0.7))
 }, .options = furrr_options(seed = T))
-dismo::nicheOverlap(raster(native_predict[[1]]), raster(invasive_predict[[1]]), 
+dismo::nicheOverlap(raster(native_predict[[1]]), raster(invasive_predict[[1]]),
                     stat = "D",
                     mask = FALSE, checkNegatives = FALSE)
-overlap_metric <- map2(native_predict, invasive_predict, 
+overlap_metric <- map2(native_predict, invasive_predict,
                        ~dismo::nicheOverlap(raster(.x), raster(.y),
                                             stat = "D",
                                             mask = FALSE, checkNegatives = FALSE))
 data.frame(Overlap = flatten_dbl(overlap_metric),
-           Year = ts) %>% 
+           Year = ts) %>%
   ggplot(aes(x = Year, y = Overlap)) + geom_line()
 ```
 
@@ -354,11 +356,11 @@ Now that it is clear that the estimates from the native and invasive SDMs mostly
 ## Fit model
 
 ```{r prep full sdm}
-full_extract <- native_extract %>% 
+full_extract <- native_extract %>%
   bind_rows(invasive_extract) %>%
   filter(!if_any(everything(), is.na))
-full_rec <- full_extract %>% 
-  select(-Year) %>% 
+full_rec <- full_extract %>%
+  select(-Year) %>%
   recipe(formula = class ~ .)
 full_models <- workflow_set(
   preproc = list(default = full_rec),
@@ -367,7 +369,7 @@ full_models <- workflow_set(
     gbm = sdm_spec_boost_tree()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 full_cv <- spatial_block_cv(full_extract, v = 5, method = "random")
 autoplot(full_cv)
@@ -389,39 +391,79 @@ I want to take a moment to explore the variable importance and partial dependenc
 ```{r explain}
 full_ensemble <- simple_ensemble() %>%
   add_member(full_models, metric = "boyce_cont")
-qs::qsave(full_ensemble, here("Data/Input/full_sdm_ensemble_v2.qs"))
-# full_ensemble <- qs::qread(here("Data/Input/full_sdm_ensemble.qs"))
-full_explainer <- explain_tidysdm(full_ensemble, verbose = F)
-full_explainer %>%
-  model_parts() %>% 
-  plot()
+qs2::qs_save(full_ensemble, here("Data/Input/full_sdm_ensemble_v2.qs2"))
+# full_ensemble <- qs2::qs_read(here("Data/Input/full_sdm_ensemble.qs2"))
+full_explainer <- explain_tidysdm(full_ensemble, verbose = F, label = "")
+label_map <- c(
+  bio1 = "Mean annual temp.",
+  bio2 = "Mean diurnal range",
+  bio3 = "Isothermality",
+  bio4 = "Temp. seasonality",
+  bio5 = "Max. temp. of warmest month",
+  bio6 = "Min. temp of coldest month",
+  bio7 = "Temp. annual range",
+  bio8 = "Mean temp. of wettest quarter",
+  bio9 = "Mean temp. of driest quarter",
+  bio10 = "Mean temp. of warmest quarter",
+  bio11 = "Mean temp. of coldest quarter",
+  bio12 = "Annual precip.",
+  bio13 = "Precip. of wettest month",
+  bio14 = "Precip. of driest month",
+  bio15 = "Precip. seasonality",
+  bio16 = "Precip. of wettest quarter",
+  bio17 = "Precip. of driest quarter",
+  bio18 = "Precip. of warmest quarter",
+  bio19 = "Precip. of coldest quarter",
+  urban = "Urban land use"
+)
+
+var_imp <- full_explainer |> variable_importance()
+urb_profile <- full_explainer %>%
+  model_profile(variables = "urban", N = 2000)
+fig4a <- plot(var_imp) +
+  labs(subtitle = NULL, caption = NULL) +
+  scale_x_discrete(labels = \(x) dplyr::recode(x, !!!label_map, .default = x))
+fig4b <- plot(urb_profile) +
+  labs(subtitle = NULL, caption = NULL) +
+  scale_y_continuous(name = "Probability of occurrence") +
+  scale_x_continuous(name = "Urbanization index") +
+  theme(
+    strip.text = element_blank(),
+    strip.background = element_blank()
+  ) +
+  ggtitle("Partial dependence profile: Urbanization")
+
+fig4 <- plot_grid(
+  fig4a,
+  fig4b,
+  ncol = 1,
+  rel_heights = c(1.2, 1)
+)
+plot(fig4)
+ggplot2::ggsave(
+   filename = here("Visualizations/figureS1_SDM_results.png"),
+  plot = fig4,
+  width = 6,
+   height = 8,
+  dpi = 300
+ )
 ```
 
-Clearly, urbanization is the most important predictor of presence for the house finch, followed by temperature seasonality and mean annual temperature.
-
-Now I want to look at the partial dependence profile for urbanization.
-
-```{r pd}
-full_explainer %>% 
-  model_profile(variables = "urban", N = 2000) %>% 
-  plot() + ggtitle("Partial dependence profile for urbanization")
-```
-
-This appears to be a threshold effect: some minimal amount of urbanization is required for house finches to be present.
+Clearly, urbanization is the most important predictor of presence for the house finch, followed by temperature seasonality and mean annual temperature. There appears to be a threshold effect: some minimal amount of urbanization is required for house finches to be present.
 
 ## Predict
 
 Here I have the specific goal of producing a stack of habitat suitability maps to use for simulations later. First I will test one year, 1960, to see how it looks.
 
 ```{r predict 1960}
-predict1960 <- full_ensemble %>% 
+predict1960 <- full_ensemble %>%
   predict_raster(
-    rast("~/Documents/Very_Large_Data/predictors/CHELSA/predictors_1960.grd") %>% 
-      `names<-`(col_names), 
+    rast("~/Documents/Very_Large_Data/mgsim/chelsa_predictors/predictors_1960.grd") %>%
+      `names<-`(col_names),
     type = "prob",
     fun = "weighted_mean",
     metric_thresh = c("tss_max", 0.7))
-ggplot() + 
+ggplot() +
   geom_spatraster(data = predict1960, aes(fill = weighted_mean)) +
   scale_fill_paletteer_c(`"scico::bamako"`, direction = -1) +
   geom_sf(data = native_extract %>% filter(class == "presence",
@@ -434,13 +476,13 @@ ggplot() +
 This looks pretty good, but two things have to happen first: the predictions have to be masked to the extent of the study area, and I have to scale these values from 0 to 1.
 
 ```{r predict stack}
-suitability <- map(files2, rast) %>% 
+suitability <- map(files2, rast) %>%
   map(function(r) {predict_raster(object = full_ensemble,
                       raster = r %>% `names<-`(col_names),
                       type = "prob",
                       fun = "weighted_mean",
-                      metric_thresh = c("boyce_cont", 0.95))}) %>% 
-  map(mask, mask = template) %>% 
+                      metric_thresh = c("boyce_cont", 0.95))}) %>%
+  map(mask, mask = template) %>%
   rast()
 suitability_scaled <- rescale0to1(suitability)
 # Rasterization of the coastline landed Jones Beach in the ocean so it has to be
@@ -456,7 +498,7 @@ Now I want to create an alternate version of habitat suitability for counterfact
 
 ```{r predict counterfactual}
 # Counterfactual setup: use 1940 urban layer for all years
-urban1940 <- rast("~/Documents/Very_Large_Data/predictors/CHELSA/predictors_1940.grd")[[20]]
+urban1940 <- rast("~/Documents/Very_Large_Data/mgsim/chelsa_predictors/predictors_1940.grd")[[20]]
 names(urban1940) <- "urban"
 baseline_min <- suitability |> minmax() |> min()
 baseline_max <- suitability |> minmax() |> max()
@@ -464,14 +506,14 @@ baseline_max <- suitability |> minmax() |> max()
 build_predictors_frozen_urban <- function(file, layer_names, urban_ref) {
   r <- rast(file)
   names(r) <- layer_names
-  
+
   # If geometry differs, align 1940 urban layer to this raster before replacement
   if (!terra::compareGeom(r[[20]], urban_ref, stopOnError = FALSE)) {
     urban_use <- terra::resample(urban_ref, r[[20]], method = "bilinear")
   } else {
     urban_use <- urban_ref
   }
-  
+
   r[[20]] <- urban_use
   names(r) <- layer_names
   r

@@ -21,13 +21,13 @@ library(DALEXtra)
 proj_crs <- "+proj=aea +lon_0=-94.5 +lat_1=21.5 +lat_2=47.5 +lat_0=34.5 +datum=WGS84 +units=m +no_defs"
 wgs84 <- "GEOGCRS[\"WGS 84\",\n    DATUM[\"World Geodetic System 1984\",\n        ELLIPSOID[\"WGS 84\",6378137,298.257223563,\n            LENGTHUNIT[\"metre\",1]],\n        ID[\"EPSG\",6326]],\n    PRIMEM[\"Greenwich\",0,\n        ANGLEUNIT[\"degree\",0.0174532925199433],\n        ID[\"EPSG\",8901]],\n    CS[ellipsoidal,2],\n        AXIS[\"longitude\",east,\n            ORDER[1],\n            ANGLEUNIT[\"degree\",0.0174532925199433,\n                ID[\"EPSG\",9122]]],\n        AXIS[\"latitude\",north,\n            ORDER[2],\n            ANGLEUNIT[\"degree\",0.0174532925199433,\n                ID[\"EPSG\",9122]]]]"
 columns <- tribble(~bioclim, ~name,
-        "bio1 "," mat"," bio2  "," temp_diurnal_range"," bio3 "," isothermality"," 
+        "bio1 "," mat"," bio2  "," temp_diurnal_range"," bio3 "," isothermality","
          bio4 "," temp_seasonality","
-         bio5 "," max_hottest_month"," bio6"," min_coldest_month"," 
+         bio5 "," max_hottest_month"," bio6"," min_coldest_month","
          bio7 "," temp_ann_range"," bio8 "," mtwq"," bio9 "," mtdq"," bio10 "," mthq","
          bio11 "," mtcq"," bio12 "," ann_prec"," bio13 "," pwm"," bio14 "," pdm","
          bio15 "," prec_seasonality"," bio16 "," pwq"," bio17 "," pdq"," bio18 "," phq","
-         bio19 "," pcq") %>% 
+         bio19 "," pcq") %>%
   mutate(across(everything(), trimws))
 ```
 
@@ -55,17 +55,17 @@ large_studies
 Nest Watch is a citizen science project run by the Cornell Lab of Ornithology. I downloaded a database of nest attempts and filtered it down to house finch nests only, and only nests with a lay date and a fledge date. What I will do is filter this down to sites where more than one nest was recorded, and use the earliest lay date and the latest fledge date to define the breeding season at each site.
 
 ```{r nest watch}
-nest_watch <- read_csv("~/Documents/Very_Large_Data/attempts_locs-20230518.csv") %>%
+nest_watch <- read_csv("~/Documents/Very_Large_Data/mgsim/nestwatch/nestwatch_attempt_locs_2023.csv") %>%
   filter(`Species Name`%in%c("House Finch", "House Finch (Common"),
          Year < 2018,
          !is.na(`First Lay Date`),
          !is.na(`Fledge Date`))
-nw_processed <- nest_watch %>% group_by(`Location ID`, Year) %>% 
-  mutate(count = n()) %>% 
-  filter(count>1) %>% 
+nw_processed <- nest_watch %>% group_by(`Location ID`, Year) %>%
+  mutate(count = n()) %>%
+  filter(count>1) %>%
   summarize(Nests = mean(count),
             Begin_Date = min(`First Lay Date`),
-            End_Date = max(`Fledge Date`)) %>% 
+            End_Date = max(`Fledge Date`)) %>%
   mutate(Season_Length = as.numeric(End_Date - Begin_Date))
 nw_processed
 ```
@@ -82,13 +82,13 @@ The other limitation is that only laying date is given. I know from the literatu
 
 ```{r watts et al 2019}
 watts <- read_csv(here("Data", "Input", "Watts_et_al_2019_IBIS_HOFI_NestRecords_Dataset.csv"))
-watts_processed <- watts %>% group_by(County, Year) %>% 
-  filter(Year>1939) %>% 
-  mutate(count = n()) %>% 
-  filter(count>1) %>% 
+watts_processed <- watts %>% group_by(County, Year) %>%
+  filter(Year>1939) %>%
+  mutate(count = n()) %>%
+  filter(count>1) %>%
   summarize(Nests = mean(count),
             Begin = min(AdjLayDate),
-            End = max(AdjLayDate)+28) %>% 
+            End = max(AdjLayDate)+28) %>%
   mutate(Season_Length = End - Begin)
 watts_processed
 ```
@@ -98,9 +98,9 @@ watts_processed
 There is an issue with the saturation curve here, which is to say that a certain number of nests seem to be needed in order to get the right season length. I demonstrate this here.
 
 ```{r saturation curve}
-large_studies %>% rename(Season_Length = `Season Length (days)`) %>% 
-  bind_rows(nw_processed, watts_processed) %>% 
-  select(Nests, Season_Length) %>% 
+large_studies %>% rename(Season_Length = `Season Length (days)`) %>%
+  bind_rows(nw_processed, watts_processed) %>%
+  select(Nests, Season_Length) %>%
   ggplot(aes(x = Nests, y = Season_Length)) + geom_point() +
   scale_x_log10() +
   geom_smooth(method = "gam")
@@ -111,17 +111,17 @@ large_studies %>% rename(Season_Length = `Season Length (days)`) %>%
 There are a lot more data on eastern bluebirds than on house finches. I read a paper that estimated house finch breeding season by the first 1% and last 1% of nest dates from eastern bluebird. I am going to try this technique using NestWatch data.
 
 ```{r bluebird}
-bluebird <- read_csv("~/Documents/Very_Large_Data/attempts_locs-20230518.csv") %>%
-  mutate(qc = year(`First Lay Date`)==year(`Fledge Date`)) %>% 
+bluebird <- read_csv("~/Documents/Very_Large_Data/mgsim/nestwatch/nestwatch_attempt_locs_2023.csv") %>%
+  mutate(qc = year(`First Lay Date`)==year(`Fledge Date`)) %>%
   filter(`Species Name`=="Eastern Bluebird",
          year(`First Lay Date`) < 2018,
          !is.na(`First Lay Date`),
          !is.na(`Fledge Date`),
-         qc) %>% 
-  mutate(Year = year(`First Lay Date`)) %>% 
-  group_by(`Location ID`, Year) %>% 
-  mutate(count = n()) %>% 
-  filter(count>1) %>% 
+         qc) %>%
+  mutate(Year = year(`First Lay Date`)) %>%
+  group_by(`Location ID`, Year) %>%
+  mutate(count = n()) %>%
+  filter(count>1) %>%
   summarize(Nests = mean(count),
             Begin_Date = min(`First Lay Date`),
             End_Date = max(`Fledge Date`),
@@ -129,31 +129,31 @@ bluebird <- read_csv("~/Documents/Very_Large_Data/attempts_locs-20230518.csv") %
             Year = first(Year),
             Latitude = first(Latitude),
             Longitude = first(Longitude),
-            Elevation = first(`Elevation m`)) %>% 
+            Elevation = first(`Elevation m`)) %>%
   mutate(Season_Length = as.numeric(End_Date - Begin_Date),
          Country = rep("USA"))
-bluebird_canada <- read_tsv("~/Documents/Very_Large_Data/nestwatch_naturecounts_data.txt") %>% 
-  filter(!is.na(DecimalLatitude), !is.na(ObservationDate), 
-         YearCollected > 1939) %>% 
-  group_by(DecimalLatitude, DecimalLongitude, YearCollected) %>% 
-  mutate(count = n()) %>% 
-  filter(count>1) %>% 
+bluebird_canada <- read_tsv("~/Documents/Very_Large_Data/mgsim/nestwatch/nestwatch_naturecounts_data.txt") %>%
+  filter(!is.na(DecimalLatitude), !is.na(ObservationDate),
+         YearCollected > 1939) %>%
+  group_by(DecimalLatitude, DecimalLongitude, YearCollected) %>%
+  mutate(count = n()) %>%
+  filter(count>1) %>%
   summarize(Nests = mean(count),
             Begin_Date = min(ObservationDate),
             End_Date = max(ObservationDate),
             Site = first(Locality),
             Year = first(YearCollected),
             Latitude = first(DecimalLatitude),
-            Longitude = first(DecimalLongitude)) %>% 
+            Longitude = first(DecimalLongitude)) %>%
   mutate(Season_Length = as.numeric(End_Date - Begin_Date),
          Country = rep("Canada"))
-bluebird_canada %>% 
-  ggplot(aes(x = Nests, y = Season_Length)) + 
+bluebird_canada %>%
+  ggplot(aes(x = Nests, y = Season_Length)) +
   geom_point() +
   geom_smooth(method = "gam", formula = y ~ s(x, bs = "cs", k = 5)) +
   scale_x_log10()
-bluebird %>% 
-  ggplot(aes(x = Nests, y = Season_Length)) + 
+bluebird %>%
+  ggplot(aes(x = Nests, y = Season_Length)) +
   geom_point() +
   geom_smooth(method = "gam", formula = y ~ s(x, bs = "cs", k = 5))
 ```
@@ -161,16 +161,16 @@ bluebird %>%
 This saturation curve hits its stride at 4 nests per site. If I throw out all sites with fewer than 4 nests, I'm left with 205 sites with breeding season length estimates, as shown below.
 
 ```{r map bluebird}
-backdrop <- rworldmap::coastsCoarse %>% sf::st_as_sf() %>% 
+backdrop <- rworldmap::coastsCoarse %>% sf::st_as_sf() %>%
   sf::st_crop(terra::ext(-128, -61, 15, 54))
-bluebird %>% filter(Nests > 3) %>% 
-  bind_rows(filter(bluebird_canada, Nests > 17)) %>% 
+bluebird %>% filter(Nests > 3) %>%
+  bind_rows(filter(bluebird_canada, Nests > 17)) %>%
   ggplot() +
   geom_sf(data = backdrop) +
   geom_point(aes(x = Longitude, y = Latitude, col = Season_Length)) +
   scale_color_viridis_c()
-bind_rows(bluebird, bluebird_canada) %>% 
-  filter(Nests > 3, Season_Length > 0) %>% 
+bind_rows(bluebird, bluebird_canada) %>%
+  filter(Nests > 3, Season_Length > 0) %>%
   ggplot() +
   geom_sf(data = backdrop) +
   geom_point(aes(x = Longitude, y = Latitude, col = Season_Length)) +
@@ -182,31 +182,31 @@ bind_rows(bluebird, bluebird_canada) %>%
 My goal here is to pair the sites where I have estimates of breeding season length with climate data.
 
 ```{r extract climate data}
-season_est <- bind_rows(bluebird, bluebird_canada) %>% 
-  filter(Nests > 3, Season_Length > 0) %>% 
-  group_by(Year) %>% 
+season_est <- bind_rows(bluebird, bluebird_canada) %>%
+  filter(Nests > 3, Season_Length > 0) %>%
+  group_by(Year) %>%
   arrange(Year)
-points <- season_est %>% group_split() %>% 
-  map(~select(., Longitude, Latitude)) %>% 
-  map(sf_project, from = wgs84, to = proj_crs) %>% 
+points <- season_est %>% group_split() %>%
+  map(~select(., Longitude, Latitude)) %>%
+  map(sf_project, from = wgs84, to = proj_crs) %>%
   set_names(deframe(group_keys(season_est)))
-files2 <- list.files("~/Documents/Very_Large_Data/predictors", full.names = T) %>% 
-  keep(str_detect, pattern = "\\.grd$") %>% 
+files2 <- list.files("~/Documents/Very_Large_Data/mgsim/era5_predictors", full.names = T) %>%
+  keep(str_detect, pattern = "\\.grd$") %>%
   keep(~any(map_lgl(., function(x) {
     any(map_lgl(names(points), ~str_detect(x, .)))
-    }))) %>% 
+    }))) %>%
   set_names(deframe(group_keys(season_est)))
-col_names <- 1:19 %>% as.character() %>% map(~paste0("bio", .)) %>% 
+col_names <- 1:19 %>% as.character() %>% map(~paste0("bio", .)) %>%
   append("urban") %>% flatten_chr()
 plan(multisession)
 season_extract <- future_map2(files2, points, function(f, p) {
   r <- rast(f); terra::extract(r, p)
-}, .progress = T) %>% 
-  map(~set_names(., col_names)) %>% 
+}, .progress = T) %>%
+  map(~set_names(., col_names)) %>%
   list_rbind(names_to = "Year")
-season_extract %>% 
-  set_names(c("Year", columns$name, "urban")) %>% 
-  pivot_longer(mat:urban, names_to = "Variable", values_to = "Value") %>% 
+season_extract %>%
+  set_names(c("Year", columns$name, "urban")) %>%
+  pivot_longer(mat:urban, names_to = "Variable", values_to = "Value") %>%
   ggplot(aes(x = Value)) + geom_density() + facet_wrap(~Variable, scales = "free_x")
 ```
 
@@ -217,10 +217,10 @@ season_extract %>%
 Here I use bioclim variables as predictors of breeding season length.
 
 ```{r build model}
-season_split <- season_extract %>% 
-  bind_cols(select(season_est, Season_Length, Nests)) %>% 
-  select(bio1:bio19, Season_Length, Nests) %>% 
-  mutate(Nests = importance_weights(Nests)) %>% 
+season_split <- season_extract %>%
+  bind_cols(select(season_est, Season_Length, Nests)) %>%
+  select(bio1:bio19, Season_Length, Nests) %>%
+  mutate(Nests = importance_weights(Nests)) %>%
   initial_split(prop = 0.8)
 
 tune_spec <- rand_forest(
@@ -231,10 +231,10 @@ tune_spec <- rand_forest(
   set_mode("regression") %>%
   set_engine("ranger", importance = "permutation")
 
-tree_rec <- season_split %>% 
-  training() %>% 
+tree_rec <- season_split %>%
+  training() %>%
   recipe(Season_Length ~ .) %>%
-  # step_select_vip(all_predictors(), outcome = "Season_Length", 
+  # step_select_vip(all_predictors(), outcome = "Season_Length",
   #                 model = tune_spec, threshold = 0.5) %>%
   prep()
 
@@ -243,7 +243,7 @@ tune_wf <- workflow() %>%
   add_model(tune_spec)
 
 my.cluster <- parallel::makeCluster(
-  8, 
+  8,
   type = "PSOCK"
   )
 
@@ -254,7 +254,7 @@ doParallel::registerDoParallel(my.cluster)
 #   resamples = vfold_cv(training(season_split)),
 #   grid = 20
 # )
-# 
+#
 # tune_res %>%
 #   collect_metrics() %>%
 #   filter(.metric == "rmse") %>%
@@ -301,23 +301,23 @@ model_spec <- rand_forest(
 exclude <- c("bio5", "bio3", "bio2", "bio8", "bio9", "bio7", "bio14", "bio15",
              "bio16")
 
-tree_rec <- season_split %>% 
-  training() %>% 
+tree_rec <- season_split %>%
+  training() %>%
   recipe(Season_Length ~ .) %>%
   # step_select_vip(all_predictors(), outcome = "Season_Length",
   #                 model = model_spec, threshold = 0.95, cutoff = 20) %>%
-  step_rm(all_of(exclude)) %>% 
-  prep(training = training(season_split)) %>% 
+  step_rm(all_of(exclude)) %>%
+  prep(training = training(season_split)) %>%
   identity()
 
-rf_workflow <- workflow() %>% 
-  add_case_weights(Nests) %>% 
-  add_model(model_spec) %>% 
+rf_workflow <- workflow() %>%
+  add_case_weights(Nests) %>%
+  add_model(model_spec) %>%
   add_recipe(tree_rec)
 
 rf_fit <- fit(rf_workflow, data = training(season_split))
 
-last_fit(rf_workflow, season_split, metrics = metric_set(rsq, mpe)) %>% 
+last_fit(rf_workflow, season_split, metrics = metric_set(rsq, mpe)) %>%
   collect_metrics()
 ```
 
@@ -330,28 +330,28 @@ ggplot(season_est, aes(x = Latitude, y = Season_Length)) + geom_point() +
   geom_smooth()
 ggplot(season_est, aes(x = Year, y = Season_Length)) + geom_point() + geom_smooth()
 
-ly_split <- season_est %>%  
-  select(Year, Nests, Latitude, Longitude, Season_Length) %>% 
-  mutate(Nests = importance_weights(Nests)) %>% 
+ly_split <- season_est %>%
+  select(Year, Nests, Latitude, Longitude, Season_Length) %>%
+  mutate(Nests = importance_weights(Nests)) %>%
   initial_split(prop = 0.8)
 
 gam_spec <- gen_additive_mod(select_features = TRUE) %>%
-  set_engine("mgcv", family = gaussian(link = "log")) %>% 
+  set_engine("mgcv", family = gaussian(link = "log")) %>%
   set_mode("regression")
 
-gam_workflow <- workflow() %>% 
-  add_case_weights(Nests) %>% 
-  add_variables(outcome = Season_Length, 
-                predictors = c(Latitude, Longitude, Year)) %>% 
-  add_model(gam_spec, 
-            formula = Season_Length ~ 
+gam_workflow <- workflow() %>%
+  add_case_weights(Nests) %>%
+  add_variables(outcome = Season_Length,
+                predictors = c(Latitude, Longitude, Year)) %>%
+  add_model(gam_spec,
+            formula = Season_Length ~
                 ti(Latitude, bs = "tp") +
                 ti(Year, bs = "tp") +
                 te(Latitude, Year, bs = "tp"))
 
 ly_fit <- fit(gam_workflow, data = training(ly_split))
 
-last_fit(gam_workflow, ly_split, metrics = metric_set(rsq, mpe)) %>% 
+last_fit(gam_workflow, ly_split, metrics = metric_set(rsq, mpe)) %>%
   collect_metrics()
 ```
 
@@ -363,40 +363,40 @@ There are a lot of predictions to make, because I have 6986 region cells over 78
 
 ```{r bioclim predict}
 finch_region <- qs::qread(here::here("Data/Input/finch_region.qs"))
-files2 <- list.files("~/Documents/Very_Large_Data/predictors", full.names = T) %>% 
-  keep(str_detect, pattern = "\\.grd$") %>% 
+files2 <- list.files("~/Documents/Very_Large_Data/mgsim/era5_predictors", full.names = T) %>%
+  keep(str_detect, pattern = "\\.grd$") %>%
   set_names(as.character(1940:2017))
-points <- rep(list(finch_region$coordinates), 78) %>% 
+points <- rep(list(finch_region$coordinates), 78) %>%
   set_names(as.character(1940:2017))
-col_names <- col_names <- 1:19 %>% as.character() %>% 
-  map_chr(~paste0("bio", .)) %>% 
+col_names <- col_names <- 1:19 %>% as.character() %>%
+  map_chr(~paste0("bio", .)) %>%
   c("ID", ., "urban")
 
 plan(multisession)
 predict_extract <- future_map2(files2, points, function(f, p) {
   r <- rast(f); terra::extract(r, p)
-}, .progress = T) %>% 
-  map(~set_names(., col_names)) %>% 
-  list_rbind(names_to = "Year") %>% 
+}, .progress = T) %>%
+  map(~set_names(., col_names)) %>%
+  list_rbind(names_to = "Year") %>%
   mutate(Year = as.numeric(Year))
 
-season_predict <- predict(rf_fit, new_data = predict_extract %>% 
+season_predict <- predict(rf_fit, new_data = predict_extract %>%
                             select(bio1:bio19) %>% filter(complete.cases(.)))
-ly_data <- finch_region$coordinates %>% as.matrix() %>% project(proj_crs, wgs84) %>% 
-  as.data.frame() %>% list() %>% rep(78) %>% set_names(as.character(1940:2017)) %>% 
-  list_rbind(names_to = "Year") %>% mutate(Year = as.numeric(Year)) %>% 
+ly_data <- finch_region$coordinates %>% as.matrix() %>% project(proj_crs, wgs84) %>%
+  as.data.frame() %>% list() %>% rep(78) %>% set_names(as.character(1940:2017)) %>%
+  list_rbind(names_to = "Year") %>% mutate(Year = as.numeric(Year)) %>%
   rename(Longitude = V1, Latitude = V2)
-ly_predict <- predict(ly_fit, new_data = ly_data) %>% bind_cols(ly_data) %>% 
-  rename(Season_Length = .pred) %>% 
+ly_predict <- predict(ly_fit, new_data = ly_data) %>% bind_cols(ly_data) %>%
+  rename(Season_Length = .pred) %>%
   mutate(x = rep(finch_region$coordinates$x, 78),
          y = rep(finch_region$coordinates$y, 78))
-season_predict <- predict_extract %>% 
-  filter(complete.cases(select(predict_extract, bio1:bio19))) %>% 
-  bind_cols(season_predict) %>% 
-  left_join(rowid_to_column(finch_region$coordinates, "ID")) %>% 
+season_predict <- predict_extract %>%
+  filter(complete.cases(select(predict_extract, bio1:bio19))) %>%
+  bind_cols(season_predict) %>%
+  left_join(rowid_to_column(finch_region$coordinates, "ID")) %>%
   select(Year, x, y, Season_Length = .pred)
 
-namerica <- rworldmap::coastsCoarse %>% st_as_sf() %>% st_transform(proj_crs) %>% 
+namerica <- rworldmap::coastsCoarse %>% st_as_sf() %>% st_transform(proj_crs) %>%
   st_crop(finch_region$region_raster)
 NA_map <- ggplot() +
   geom_sf(
@@ -404,10 +404,10 @@ NA_map <- ggplot() +
     fill = "white",
     color = "gray60"
   )
-ani <- NA_map + 
+ani <- NA_map +
   geom_tile(data = season_predict, aes(x, y, fill = Season_Length)) +
   scale_fill_viridis_c() +
-  coord_sf() + 
+  coord_sf() +
   theme_map() +
   labs(title = 'Bioclim\nYear: {frame_time}') +
   transition_time(Year) +
@@ -418,10 +418,10 @@ animate(ani, nframes = 78, fps = 2, renderer = gifski_renderer())
 And here's the latitude + year model:
 
 ```{r latitude year predict}
-ani2 <- NA_map + 
+ani2 <- NA_map +
   geom_tile(data = ly_predict, aes(x, y, fill = Season_Length)) +
   scale_fill_viridis_c() +
-  coord_sf() + 
+  coord_sf() +
   theme_map() +
   labs(title = 'Latitude + Year\nYear: {frame_time}') +
   transition_time(Year) +
@@ -432,10 +432,10 @@ animate(ani2, nframes = 78, fps = 2, renderer = gifski_renderer())
 As a final check, I want to try a random forest model with all of these predictors (latitude, year, bioclim) to see if that is any better.
 
 ```{r latitude + year + bioclim}
-full_split <- season_extract %>% 
-  bind_cols(select(season_est, Season_Length, Nests, Latitude, Year)) %>% 
-  select(bio1:bio19, Season_Length, Nests, Latitude, Year = Year...25) %>% 
-  mutate(Nests = importance_weights(Nests)) %>% 
+full_split <- season_extract %>%
+  bind_cols(select(season_est, Season_Length, Nests, Latitude, Year)) %>%
+  select(bio1:bio19, Season_Length, Nests, Latitude, Year = Year...25) %>%
+  mutate(Nests = importance_weights(Nests)) %>%
   initial_split(prop = 0.8)
 
 tune_spec <- boost_tree(
@@ -449,11 +449,11 @@ tune_spec <- boost_tree(
   stop_iter = tune()
 ) %>%
   set_mode("regression") %>%
-  set_engine("xgboost", importance = "permutation", 
+  set_engine("xgboost", importance = "permutation",
              colsample_bytree = 0.3, counts = FALSE)
 
-tree_rec <- full_split %>% 
-  training() %>% 
+tree_rec <- full_split %>%
+  training() %>%
   recipe(Season_Length ~ .) %>%
   # step_select_vip(all_predictors(), outcome = "Season_Length",
   #                 model = tune_spec, threshold = 0.5) %>%
@@ -464,7 +464,7 @@ tune_wf <- workflow() %>%
   add_model(tune_spec)
 
 my.cluster <- parallel::makeCluster(
-  8, 
+  8,
   type = "PSOCK"
   )
 
@@ -478,45 +478,45 @@ tune_res <- tune_grid(
 
 choose_tree <- select_best(tune_res, metric = "rmse")
 
-final_res <- tune_wf %>% 
+final_res <- tune_wf %>%
   finalize_workflow(choose_tree)
 
-tree_rec <- full_split %>% 
-  training() %>% 
+tree_rec <- full_split %>%
+  training() %>%
   recipe(Season_Length ~ .) %>%
-  # step_rm(all_of(c("bio12", "bio14", "bio10", "bio13", "bio4", "bio17", "bio18", 
+  # step_rm(all_of(c("bio12", "bio14", "bio10", "bio13", "bio4", "bio17", "bio18",
   #                "bio7", "bio15", "bio19", "bio8", "bio2", "bio16", "bio3",
-  #                "bio9"))) %>% 
-  prep(training = training(full_split)) %>% 
+  #                "bio9"))) %>%
+  prep(training = training(full_split)) %>%
   identity()
 
-gbm_workflow <- final_res %>%  
-  add_case_weights(Nests) %>% 
-  # add_model(model_spec) %>% 
-  # add_recipe(tree_rec) %>% 
+gbm_workflow <- final_res %>%
+  add_case_weights(Nests) %>%
+  # add_model(model_spec) %>%
+  # add_recipe(tree_rec) %>%
   identity()
 
 gbm_fit <- fit(gbm_workflow, data = training(full_split))
 
-last_fit(rf_workflow, full_split, metrics = metric_set(rsq, mpe)) %>% 
+last_fit(rf_workflow, full_split, metrics = metric_set(rsq, mpe)) %>%
   collect_metrics()
 
-full_predict <- predict(gbm_fit, new_data = predict_extract %>% 
-                            mutate(Latitude = ly_data$Latitude) %>% 
-                            select(Year, Latitude, bio1:bio19) %>% 
+full_predict <- predict(gbm_fit, new_data = predict_extract %>%
+                            mutate(Latitude = ly_data$Latitude) %>%
+                            select(Year, Latitude, bio1:bio19) %>%
                           filter(complete.cases(.)))
-full_predict <- predict_extract %>% 
-  mutate(Latitude = ly_data$Latitude) %>% 
-                            select(Year, Latitude, bio1:bio19, ID) %>% 
-                          filter(complete.cases(.)) %>% 
-  bind_cols(full_predict) %>% 
-  left_join(rowid_to_column(finch_region$coordinates, "ID")) %>% 
+full_predict <- predict_extract %>%
+  mutate(Latitude = ly_data$Latitude) %>%
+                            select(Year, Latitude, bio1:bio19, ID) %>%
+                          filter(complete.cases(.)) %>%
+  bind_cols(full_predict) %>%
+  left_join(rowid_to_column(finch_region$coordinates, "ID")) %>%
   select(Year, x, y, Season_Length = .pred)
 
-ani3 <- NA_map + 
+ani3 <- NA_map +
   geom_tile(data = full_predict, aes(x, y, fill = Season_Length)) +
   scale_fill_viridis_c() +
-  coord_sf() + 
+  coord_sf() +
   theme_map() +
   labs(title = 'Bioclim\nYear: {frame_time}') +
   transition_time(Year) +
@@ -537,16 +537,16 @@ full_explainer <- explain_tidymodels(
   y = training(full_split) %>% pull(Season_Length),
   verbose = F
 )
-full_explainer %>% 
-  model_profile(variables = c("Latitude", "Year"), N = NULL) %>% 
+full_explainer %>%
+  model_profile(variables = c("Latitude", "Year"), N = NULL) %>%
   plot()
 ```
 
 Now I will export these predictions to a raster stack for use as input data later.
 
 ```{r export predictions}
-season_pred <- full_predict %>% group_by(Year) %>% group_split(.keep = F) %>% 
-  map(rast, crs = proj_crs, extent = ext(finch_region$region_raster)) %>% 
+season_pred <- full_predict %>% group_by(Year) %>% group_split(.keep = F) %>%
+  map(rast, crs = proj_crs, extent = ext(finch_region$region_raster)) %>%
   rast()
 names(season_pred) <- 1940:2017
 writeRaster(season_pred, here("Data/Input/breeding_season_length.tif"))

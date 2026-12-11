@@ -25,7 +25,7 @@ generate <- FALSE
 The problem is this: there is an anomaly in some of the bioclim variables I calculated from ERA5 reanalysis climate data, out of the Copernicus climate data store.
 
 ```{r visualize anomaly}
-era5_hofi <- vroom("~/Documents/Very_Large_Data/gbif_hofi_predictors.csv",
+era5_hofi <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/gbif_hofi_predictors.csv",
                    show_col_types = F)
 era5_hofi |>
   pivot_longer(mat:pcq, names_to = "bioclim_var", values_to = "bioclim_values") |>
@@ -70,10 +70,10 @@ As you can see, there are fluctuations around the year 1960 in several climate v
 Now I am going to investigate more deeply what is going on in this troublesome time period.
 
 ```{r 1960, fig.width=8, fig.height=4}
-bioclim1958 <- rast("~/Documents/Very_Large_Data/ERA5/BioClim_1958.nc")
-bioclim1959 <- rast("~/Documents/Very_Large_Data/ERA5/BioClim_1959.nc")
-bioclim1960 <- rast("~/Documents/Very_Large_Data/ERA5/old_BioClim_1960.nc")
-bioclim1961 <- rast("~/Documents/Very_Large_Data/ERA5/BioClim_1961.nc")
+bioclim1958 <- rast("~/Documents/Very_Large_Data/mgsim/era5_raw/BioClim_1958.nc")
+bioclim1959 <- rast("~/Documents/Very_Large_Data/mgsim/era5_raw/BioClim_1959.nc")
+bioclim1960 <- rast("~/Documents/Very_Large_Data/mgsim/era5_raw/old_BioClim_1960.nc")
+bioclim1961 <- rast("~/Documents/Very_Large_Data/mgsim/era5_raw/BioClim_1961.nc")
 mat1960 <- ggplot() +
   geom_spatraster(data = bioclim1960 |> select(1)) +
   scale_fill_whitebox_c(palette = "deep", limits = c(255, 302)) +
@@ -133,16 +133,16 @@ It seems that the problems in the 1959 and 1960 data are very real.
 The ERA5 reanalysis has been updated since I last downloaded it, so here I have re-downloaded the data for 1960 and will re-calculate the bioclim variables to see if it's all fixed.
 
 ```{r new 1960}
-new1960 <- rast("~/Documents/Very_Large_data/1960 hourly levels.nc")
+new1960 <- rast("~/Documents/Very_Large_Data/mgsim/hourly_era5_1960.nc")
 daily_temp <- new1960 |> _[[1:8784]] |> tapp(index = "days", mean)
 daily_temp_min <- new1960 |> _[[1:8784]] |> tapp(index = "days", min)
 daily_temp_max <- new1960 |> _[[1:8784]] |> tapp(index = "days", max)
 daily_precip <- new1960 |> _[[8785:17568]] |> tapp(index = "days", mean)
 daily_precip_min <- new1960 |> _[[8785:17568]] |> tapp(index = "days", min)
 daily_precip_max <- new1960 |> _[[8785:17568]] |> tapp(index = "days", max)
-pq <- new1960 |> _[[8785:17568]] |> tapp(index = "months", mean) |> 
+pq <- new1960 |> _[[8785:17568]] |> tapp(index = "months", mean) |>
   tapp(index = rep(1:4, each = 3, length.out = 12), mean)
-tq <- new1960 |> _[[1:8784]] |> tapp(index = "months", mean) |> 
+tq <- new1960 |> _[[1:8784]] |> tapp(index = "months", mean) |>
   tapp(index = rep(1:4, each = 3, length.out = 12), mean)
 bio1 <- terra::mean(daily_temp)
 bio2 <- terra::mean(daily_temp_max - daily_temp_min, na.rm = T)
@@ -158,13 +158,13 @@ bio11 <- selectRange(tq, terra::which.min(tq))
 bio12 <- terra::mean(daily_precip)
 bio13 <- daily_precip |> tapp(index = "months", mean) |> max()
 bio14 <- daily_precip |> tapp(index = "months", mean) |> min()
-bio15 <- daily_precip |> tapp(index = "months", mean) |> stdev() |> (`/`)(bio12) |> 
+bio15 <- daily_precip |> tapp(index = "months", mean) |> stdev() |> (`/`)(bio12) |>
   (`*`)(100)
 bio16 <- max(pq)
 bio17 <- min(pq)
 bio18 <- selectRange(pq, terra::which.max(tq))
 bio19 <- selectRange(pq, terra::which.min(tq))
-new_bioclim1960 <- list(bio1, bio2, bio3, bio4, bio5, bio6, bio7, bio8, bio9,                          bio10, bio11, bio12, bio13, bio14, bio15, bio16, bio17, 
+new_bioclim1960 <- list(bio1, bio2, bio3, bio4, bio5, bio6, bio7, bio8, bio9,                          bio10, bio11, bio12, bio13, bio14, bio15, bio16, bio17,
                         bio18, bio19) |> rast()
 names(new_bioclim1960) <- names(bioclim1960)
 new_mat1960 <- mat1960 <- ggplot() +
@@ -189,14 +189,14 @@ plot_grid(mat1960, seas1960, new_mat1960, new_seas1960, mat1961, seas1961, nrow 
 The new 1960 data look much less anomalous.
 
 ```{r write raster, include=FALSE}
-new_bioclim1960 |> resample(bioclim1960) |> 
-  terra::writeRaster("~/Documents/Very_Large_Data/ERA5/BioClim_1960.nc")
+new_bioclim1960 |> resample(bioclim1960) |>
+  terra::writeRaster("~/Documents/Very_Large_Data/mgsim/era5_raw/BioClim_1960.nc")
 ```
 
 Let's look at an updated time series using the new data to make sure:
 
 ```{r checkup}
-era5_hofi_new <- vroom("~/Documents/Very_Large_Data/gbif_hofi_predictors_v2.csv",
+era5_hofi_new <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/gbif_hofi_predictors_v2.csv",
                    show_col_types = F)
 era5_hofi_new |>
   pivot_longer(mat:pcq, names_to = "bioclim_var", values_to = "bioclim_values") |>

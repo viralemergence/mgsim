@@ -104,10 +104,16 @@ validation_metrics <- bind_rows(
   ) |>
   select(-hm_trend, -index)
 p1 <- validation_metrics |>
-  filter(Round != "Selected") |>
   tidyplot(x = Round, fill = dc) |>
   add_barstack_absolute() |>
-  adjust_y_axis_title("Count") |>
+  adjust_y_axis_title("Count (logarithmic)") |>
+  adjust_y_axis(
+    transform = "log10",
+    force_continuous = TRUE,
+    breaks = c(1, 10, 100, 1000, 10000),
+    limits = c(1, 10000),
+    labels = label_number(accuracy = 1, big.mark = ",")
+  ) |>
   adjust_x_axis_title("Simulation Round") |>
   adjust_colors(new_colors = paletteer_d("nbapalettes::nets")) |>
   adjust_legend_title("Finches in DC in 1994")
@@ -205,8 +211,9 @@ seasonal_mortality_plot <- abc31$adj.values |>
   add_violin(alpha = 0.7, scale = "width") |>
   remove_x_axis_labels() |>
   remove_x_axis_ticks() |>
-  add_title("Seasonal Mortality") |>
-  adjust_y_axis(limits = c(0, NA), title = "Seasonal Mortality")
+  add_title("Base Mortality (Seasonal)") |>
+  adjust_y_axis(limits = c(0, NA), title = "Base Mortality (Seasonal)") |>
+  reverse_color_levels()
 
 daily_mortality_plot <- abc31$adj.values |>
   as.data.frame() |>
@@ -232,8 +239,12 @@ daily_mortality_plot <- abc31$adj.values |>
   add_violin(alpha = 0.7, scale = "width") |>
   remove_x_axis_labels() |>
   remove_x_axis_ticks() |>
-  add_title("Daily Mortality") |>
-  adjust_y_axis(limits = c(0, NA), title = "Daily Mortality")
+  add_title("Disease-Induced Mortality (Daily)") |>
+  adjust_y_axis(
+    limits = c(0, NA),
+    title = "Disease-Induced Mortality (Daily)"
+  ) |>
+  reverse_color_levels()
 
 recovery_plot <- abc31$adj.values |>
   as.data.frame() |>
@@ -257,7 +268,8 @@ recovery_plot <- abc31$adj.values |>
   remove_x_axis_labels() |>
   remove_x_axis_ticks() |>
   add_title("Recovery") |>
-  adjust_y_axis(limits = c(0, NA), title = "Daily Recovery Rate")
+  adjust_y_axis(limits = c(0, NA), title = "Daily Recovery Rate") |>
+  reverse_color_levels()
 
 transmission_plot <- abc31$adj.values |>
   as.data.frame() |>
@@ -284,7 +296,8 @@ transmission_plot <- abc31$adj.values |>
   adjust_y_axis(
     limits = c(0, NA),
     title = "Transmission Probability (given contact)"
-  )
+  ) |>
+  reverse_color_levels()
 
 save_trimmed_plot <- function(plot_obj, file_path, width, height) {
   ggplot2::ggsave(
@@ -400,7 +413,7 @@ weightedCentre <- function(x, y, z) {
 centroids <- map_dfr(seq_len(dim(prevalence)[3]), function(slice) {
   x <- region$coordinates$x
   y <- region$coordinates$y
-  z <- as.vector(t(prevalence[, , slice])[region$region_indices])
+  z <- as.vector(t(prevalence[,, slice])[region$region_indices])
   z[is.na(z)] <- 0 # Replace NA values with 0 for weighting
   weightedCentre(x, y, z)
 }) |>
@@ -447,8 +460,8 @@ abc31_processed <- process_sims(
 )
 total_population_size <- abc31_processed$total_population
 total_cases <- prevalence * total_population_size
-arr <- total_cases[, , 110:154]
-arr2 <- total_population_size[, , 110:154]
+arr <- total_cases[,, 110:154]
+arr2 <- total_population_size[,, 110:154]
 years <- 1994:2016
 coords <- region$region_raster |> raster::coordinates()
 dt <- expand.grid(y = 1:dim(arr)[2], x = 1:dim(arr)[1], z = 1:dim(arr)[3]) |>
@@ -470,7 +483,7 @@ col_names <- 1:19 %>%
   append("urban") %>%
   flatten_chr()
 files2 <- list.files(
-  "~/Documents/Very_Large_Data/predictors/CHELSA",
+  "~/Documents/Very_Large_Data/mgsim/chelsa_predictors",
   pattern = "^predictors_.+",
   full.names = T
 ) %>%
@@ -609,10 +622,10 @@ counterfactual_results <- process_sims(
 prevalence <- counterfactual_results$prevalence
 
 arrival_diff <- region$raster_from_values(
-  t(results$total_population[, , 154])[
+  t(results$total_population[,, 154])[
     region$region_indices
   ] -
-    t(counterfactual_results$total_population[, , 154])[region$region_indices]
+    t(counterfactual_results$total_population[,, 154])[region$region_indices]
 )
 
 fig5 <- gplot(arrival_diff) +
@@ -911,3 +924,22 @@ magick::image_write(
   path = here("Visualizations/Figure_S1_posteriors.png"),
   format = "png"
 )
+
+#### Figure S2: Example of range in-filling at a single location ####
+example_cell <- 6699 # lonlat: -85.1, 40.5
+rc <- raster::rowColFromCell(region$region_raster, example_cell)
+layer_profile <- tibble::tibble(
+  year = seq(1940, 2016.5, by = 0.5),
+  density_km2 = total_population_size[rc[1], rc[2], ] / 2150.66
+)
+
+layer_profile |>
+  filter(year < 1994) |>
+  tidyplot(x = year, y = density_km2) |>
+  add_line() |>
+  adjust_x_axis(breaks = seq(1940, 1994, by = 10)) |>
+  adjust_x_axis_title("Year") |>
+  adjust_y_axis_title("Population density (finches per km²)") |>
+  tidyplots::save_plot(
+    filename = here("Visualizations/Figure_S2_in-filling_example.png")
+  )

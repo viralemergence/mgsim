@@ -30,7 +30,7 @@ years <- 1940:2021 %>% as.character()
 #       T_res = 'day',
 #       Extent = bbox,
 #       DataSet = 'era5',
-#       Dir = '~/Documents/Very_Large_Data/',
+#       Dir = '~/Documents/Very_Large_Data/mgsim/',
 #       Keep_Monthly = TRUE,
 #       API_User = user,
 #       API_Key = key,
@@ -43,7 +43,7 @@ library(tidyverse)
 extract <- terra::extract
 project <- terra::project
 select <- dplyr::select
-urban_rasters <- "~/Documents/Very_Large_Data/Hyde 3.2/zip/" %>%
+urban_rasters <- "~/Documents/Very_Large_Data/mgsim/hyde_3.2/zip/" %>%
   list.files(full.names = TRUE, include.dirs = TRUE) %>%
   discard(str_detect, pattern = "\\.zip") %>%
   keep(str_detect, pattern = "pop") %>%
@@ -96,7 +96,7 @@ idx <- seq(1, nlayers(urbanStack), length = 6)
 plot(urbanStack[[idx]])
 interpolated_urban <- approxNA(urbanStack, method = "linear", z = getZ(urbanStack))
 plot(interpolated_urban[[idx]])
-writeRaster(interpolated_urban, 
+writeRaster(interpolated_urban,
             here("Data/Input/urban_raster_latlong.grd"),
             overwrite = T)
 ```
@@ -104,7 +104,7 @@ writeRaster(interpolated_urban,
 Now let's have a look at an example of a bioclim raster stack. There is one raster stack per year, and each layer corresponds to a bioclim variable.
 
 ```{r plot bioclim stack}
-bioclim1940 <- rast("~/Documents/Very_Large_Data/ERA5/BioClim_1940.nc")
+bioclim1940 <- rast("~/Documents/Very_Large_Data/mgsim/era5_raw/BioClim_1940.nc")
 plot(bioclim1940)
 ```
 
@@ -114,7 +114,7 @@ I will try adding a variable to this stack for urbanization and converting every
 bioclim1940_proj <- project(bioclim1940, proj_crs)
 # project and change to a fraction urbanized metric
 urban1940_proj <- project(urban_raster[[1]], bioclim1940_proj, "sum")/2151
-plot(urban1940_proj)  
+plot(urban1940_proj)
 ```
 
 You can see here that now everything is represented as the portion of the grid cell that has been converted to urban land use type.
@@ -125,17 +125,17 @@ Now I will write a script to go through all the bioclim stacks and add a layer f
 finch_region <- qs::qread(here::here("Data/Input/finch_region.qs"))
 gap_filler <- finch_region$region_raster
 gap_filler[!is.na(gap_filler)] <- 0
-files <- "~/Documents/Very_Large_Data/ERA5" %>% 
+files <- "~/Documents/Very_Large_Data/mgsim/era5_raw" %>%
   list.files(full.names = T, pattern = "^BioClim_.+nc$") %>%
   .[1:78]
 plan(multisession)
 future_walk(1:length(files), function(i) {
   if (!file.exists(paste0(
-    "~/Documents/Very_Large_Data/predictors/predictors_",
+    "~/Documents/Very_Large_Data/mgsim/era5_predictors/predictors_",
     ts[i],
     ".grd"
   ))) {
-    urban_raster <- here("Data/Input/urban_raster_latlong.grd") %>% 
+    urban_raster <- here("Data/Input/urban_raster_latlong.grd") %>%
       rast() %>% .[[i]]
     bioclim_proj <- rast(files[i]) %>% project(proj_crs)
     urban_proj <- project(urban_raster, bioclim_proj, "sum", threads = T) / 2151
@@ -144,7 +144,7 @@ future_walk(1:length(files), function(i) {
     writeRaster(
       rast(list(bioclim_proj, urban_proj)),
       paste0(
-        "~/Documents/Very_Large_Data/predictors/predictors_",
+        "~/Documents/Very_Large_Data/mgsim/era5_predictors/predictors_",
         ts[i],
         ".grd"
       )
@@ -159,24 +159,24 @@ Now I want to extract data from these twenty predictors for the GBIF points I ha
 
 ```{r extract data, message = F}
 library(vroom)
-hofi_sample <- vroom("~/Documents/Very_Large_Data/hofi_gbif_qc.tsv") %>% 
-  filter(decimallongitude>-128, decimallongitude<(-61), 
-         decimallatitude>15, decimallatitude<54, year<2018) %>% 
+hofi_sample <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/hofi_gbif_qc.tsv") %>%
+  filter(decimallongitude>-128, decimallongitude<(-61),
+         decimallatitude>15, decimallatitude<54, year<2018) %>%
   group_by(year) %>% group_split()
-points <- hofi_sample %>% map(~select(., decimallongitude, decimallatitude)) %>% 
-  map(sf_project, from = crs(urban_raster[[1]]), to = proj_crs) %>% 
+points <- hofi_sample %>% map(~select(., decimallongitude, decimallatitude)) %>%
+  map(sf_project, from = crs(urban_raster[[1]]), to = proj_crs) %>%
   set_names(ts)
-files2 <- list.files("~/Documents/Very_Large_Data/predictors", 
+files2 <- list.files("~/Documents/Very_Large_Data/mgsim/era5_predictors",
                      pattern = "^predictors_.+",
-                     full.names = T) %>% 
+                     full.names = T) %>%
   keep(str_detect, pattern = "\\.grd$") %>% set_names(ts)
-col_names <- 1:19 %>% as.character() %>% map(~paste0("bio", .)) %>% 
+col_names <- 1:19 %>% as.character() %>% map(~paste0("bio", .)) %>%
   append("urban") %>% flatten_chr()
 plan(multisession)
 gbif_extract <- future_map2(files2, points, function(f, p) {
   r <- rast(f); terra::extract(r, p)
-}, .progress = T) %>% 
-  map(~set_names(., col_names)) %>% 
+}, .progress = T) %>%
+  map(~set_names(., col_names)) %>%
   list_rbind(names_to = "Year")
 ```
 
@@ -195,11 +195,11 @@ ecospat.plot.contrib(contrib = env.pca$co, eigen = env.pca$eig)
 This is all well and good, but I am curious about whether the native and invasive ranges score differently on these PCs.
 
 ```{r pc scores}
-pcs <- hofi_sample %>% list_rbind() %>% bind_cols(gbif_extract[,2:21]) %>% 
-  filter(if_all(bio1:urban, ~!is.na(.))) %>% cbind(env.pca$li) %>% 
+pcs <- hofi_sample %>% list_rbind() %>% bind_cols(gbif_extract[,2:21]) %>%
+  filter(if_all(bio1:urban, ~!is.na(.))) %>% cbind(env.pca$li) %>%
   mutate(Range = if_else(decimallongitude<(-100), "Native", "Invasive"))
-pcs %>% select(Axis1:Range) %>% 
-  pivot_longer(Axis1:Axis7, values_to = "Score", names_to = "PC") %>% 
+pcs %>% select(Axis1:Range) %>%
+  pivot_longer(Axis1:Axis7, values_to = "Score", names_to = "PC") %>%
   ggplot(aes(x = PC, y = Score)) +
   geom_violin(aes(fill = Range))
 ```
@@ -226,42 +226,42 @@ bg_points_inv <- map(1:78, ~ randomPoints(
   set_names(years[1:78])
 bg_extract_nat <- future_map2(files2, bg_points_nat, function(f, p) {
   r <- rast(f); terra::extract(r, p)
-}, .progress = T) %>% 
-  map(~set_names(., col_names)) %>% 
+}, .progress = T) %>%
+  map(~set_names(., col_names)) %>%
   list_rbind(names_to = "Year")
 bg_extract_inv <- future_map2(files2, bg_points_inv, function(f, p) {
   r <- rast(f); terra::extract(r, p)
-}, .progress = T) %>% 
-  map(~set_names(., col_names)) %>% 
+}, .progress = T) %>%
+  map(~set_names(., col_names)) %>%
   list_rbind(names_to = "Year")
 all_points <- bind_rows(gbif_extract[,2:21], bg_extract_inv[,2:21],
-                        bg_extract_nat[,2:21]) %>% 
-  filter(complete.cases(.)) %>% 
+                        bg_extract_nat[,2:21]) %>%
+  filter(complete.cases(.)) %>%
   scale()
 pca.env <- dudi.pca(all_points, scannf = F, nf = 2, center = F, scale = F)
 ecospat.plot.contrib(contrib=pca.env$co, eigen=pca.env$eig)
 # PCA scores for the whole study area
-scores.globclim <- suprow(pca.env, 
+scores.globclim <- suprow(pca.env,
                           all_points)$li
 # PCA scores for the species native distribution
-scores.sp.nat <- suprow(pca.env, 
-                        all_points[1:sum(complete.cases(gbif_extract)),] %>% 
-                          as.data.frame() %>% 
-                          mutate(Range = pcs$Range) %>% 
-                          filter(Range == "Native") %>% 
+scores.sp.nat <- suprow(pca.env,
+                        all_points[1:sum(complete.cases(gbif_extract)),] %>%
+                          as.data.frame() %>%
+                          mutate(Range = pcs$Range) %>%
+                          filter(Range == "Native") %>%
                           select(bio1:urban))$li
 # PCA scores for the species invasive distribution
-scores.sp.inv <- suprow(pca.env, 
-                        all_points[1:sum(complete.cases(gbif_extract)),] %>% 
-                          as.data.frame() %>% 
-                          mutate(Range = pcs$Range) %>% 
-                          filter(Range == "Invasive") %>% 
+scores.sp.inv <- suprow(pca.env,
+                        all_points[1:sum(complete.cases(gbif_extract)),] %>%
+                          as.data.frame() %>%
+                          mutate(Range = pcs$Range) %>%
+                          filter(Range == "Invasive") %>%
                           select(bio1:urban))$li
 # PCA scores for the whole invaded study area
-scores.clim.inv <- suprow(pca.env, 
+scores.clim.inv <- suprow(pca.env,
                           all_points[236360:404357,])$li
 # PCA scores for the whole native study area
-scores.clim.nat <- suprow(pca.env, 
+scores.clim.nat <- suprow(pca.env,
                           all_points[(sum(complete.cases(gbif_extract))+sum(complete.cases(bg_extract_inv))):nrow(all_points),])$li
 # gridding the native niche
 grid.clim.nat <- ecospat.grid.clim.dyn(
@@ -278,9 +278,9 @@ grid.clim.inv <- ecospat.grid.clim.dyn(
 )
 ecospat.plot.niche.dyn(grid.clim.nat, grid.clim.inv, interest = 2)
 ecospat.niche.overlap(grid.clim.nat, grid.clim.inv, cor = T)
-addition <- values(grid.clim.nat$w + grid.clim.inv$w) %>% 
+addition <- values(grid.clim.nat$w + grid.clim.inv$w) %>%
   map_lgl(~if_else(.>0, T, F)) %>% sum()
-overlap <- values(grid.clim.nat$w + grid.clim.inv$w) %>% 
+overlap <- values(grid.clim.nat$w + grid.clim.inv$w) %>%
   map_lgl(~if_else(.>1, T, F)) %>% sum()
 overlap/addition
 ```
@@ -291,27 +291,27 @@ Now I will export my data on the background points as well as on the occurrences
 
 ```{r data export, message = F}
 columns <- tribble(~bioclim, ~name,
-        "bio1 "," mat"," bio2  "," temp_diurnal_range"," bio3 "," isothermality"," 
+        "bio1 "," mat"," bio2  "," temp_diurnal_range"," bio3 "," isothermality","
          bio4 "," temp_seasonality","
-         bio5 "," max_hottest_month"," bio6"," min_coldest_month"," 
+         bio5 "," max_hottest_month"," bio6"," min_coldest_month","
          bio7 "," temp_ann_range"," bio8 "," mtwq"," bio9 "," mtdq"," bio10 "," mthq","
          bio11 "," mtcq"," bio12 "," ann_prec"," bio13 "," pwm"," bio14 "," pdm","
          bio15 "," prec_seasonality"," bio16 "," pwq"," bio17 "," pdq"," bio18 "," phq","
-         bio19 "," pcq") %>% 
+         bio19 "," pcq") %>%
   mutate(across(everything(), trimws))
-partition <- pcs %>% select(gbifid, countrycode, locality, stateprovince, decimallatitude, 
+partition <- pcs %>% select(gbifid, countrycode, locality, stateprovince, decimallatitude,
                decimallongitude, coordinateuncertaintyinmeters, month, year, bio1:urban,
                Range)
 names(partition)[10:28] <- columns$name
-vroom_write(partition, "~/Documents/Very_Large_Data/gbif_hofi_predictors_v2.csv")
-background_inv <- bg_points_inv %>% map(as.data.frame) %>% list_rbind() %>% 
-  bind_cols(bg_extract_inv) %>% 
-  set_names(c("x", "y", "Year", columns$name, "urban")) %>% 
+vroom_write(partition, "~/Documents/Very_Large_Data/mgsim/sdm/gbif_hofi_predictors_v2.csv")
+background_inv <- bg_points_inv %>% map(as.data.frame) %>% list_rbind() %>%
+  bind_cols(bg_extract_inv) %>%
+  set_names(c("x", "y", "Year", columns$name, "urban")) %>%
   mutate(Range = "Invasive")
-background_nat <- bg_points_nat %>% map(as.data.frame) %>% list_rbind() %>% 
-  bind_cols(bg_extract_nat) %>% 
-  set_names(c("x", "y", "Year", columns$name, "urban")) %>% 
+background_nat <- bg_points_nat %>% map(as.data.frame) %>% list_rbind() %>%
+  bind_cols(bg_extract_nat) %>%
+  set_names(c("x", "y", "Year", columns$name, "urban")) %>%
   mutate(Range = "Native")
-bind_rows(background_inv, background_nat) %>% 
-  vroom_write("~/Documents/Very_Large_Data/hofi_background_points_v2.csv")
+bind_rows(background_inv, background_nat) %>%
+  vroom_write("~/Documents/Very_Large_Data/mgsim/sdm/hofi_background_points_v2.csv")
 ```

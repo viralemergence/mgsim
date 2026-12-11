@@ -41,7 +41,7 @@ Currently, the raster of urbanization I have been using has been based on strict
 bbox <- ext(-128, -61, 15, 54)
 source_time <- c(1940, 1950, 1960, 1970, 1980, 1990, 2000, 2001:2017)
 target_time <- c(1940:2017)
-urb1 <- "~/Documents/Very_Large_Data/baseline/zip/" %>%
+urb1 <- "~/Documents/Very_Large_Data/mgsim/hyde_3.2/zip/" %>%
   list.files(full.names = TRUE, include.dirs = TRUE) %>%
   discard(str_detect, pattern = "\\.zip") %>%
   keep(str_detect, pattern = "pop") %>%
@@ -49,10 +49,10 @@ urb1 <- "~/Documents/Very_Large_Data/baseline/zip/" %>%
   map(~keep(., str_detect, pattern = "uopp")) %>%
   flatten_chr() %>%
   map(rast) %>%
-  map(crop, bbox) %>% 
-  rast() %>% 
+  map(crop, bbox) %>%
+  rast() %>%
   interpolate_raster(source_time, target_time, "AD")
-ggplot() + geom_spatraster(data = urb1, aes(fill = `AD1940`)) + 
+ggplot() + geom_spatraster(data = urb1, aes(fill = `AD1940`)) +
   scale_fill_hypso_c(name = "Built-up\nareas\nkm2") + ggtitle("1940")
 ```
 
@@ -61,7 +61,7 @@ ggplot() + geom_spatraster(data = urb1, aes(fill = `AD1940`)) +
 However, I can expand beyond this strict definition of urbanization. I could plot out population counts instead:
 
 ```{r population count, warning=FALSE}
-pop_rasters <- "~/Documents/Very_Large_Data/baseline/zip/" %>%
+pop_rasters <- "~/Documents/Very_Large_Data/mgsim/hyde_3.2/zip/" %>%
   list.files(full.names = TRUE, include.dirs = TRUE) %>%
   discard(str_detect, pattern = "\\.zip") %>%
   keep(str_detect, pattern = "pop") %>%
@@ -71,8 +71,8 @@ pop_rasters <- "~/Documents/Very_Large_Data/baseline/zip/" %>%
   map(rast) %>%
   map(crop, bbox)
 urb2 <- rast(pop_rasters) %>% interpolate_raster(source_time, target_time, "AD")
-ggplot() + geom_spatraster(data = urb2, aes(fill = `AD1941`)) + 
-  scale_fill_paletteer_c("scico::devon", trans = "log10", name = "Population") + 
+ggplot() + geom_spatraster(data = urb2, aes(fill = `AD1941`)) +
+  scale_fill_paletteer_c("scico::devon", trans = "log10", name = "Population") +
   ggtitle("1941")
 ```
 
@@ -81,7 +81,7 @@ ggplot() + geom_spatraster(data = urb2, aes(fill = `AD1941`)) +
 Hyde 3.2 also has data on cropland.
 
 ```{r cropland, message = F}
-crop_rasters <- "~/Documents/Very_Large_Data/baseline/zip/" %>%
+crop_rasters <- "~/Documents/Very_Large_Data/mgsim/hyde_3.2/zip/" %>%
   list.files(full.names = TRUE, include.dirs = TRUE) %>%
   discard(str_detect, pattern = "\\.zip") %>%
   keep(str_detect, pattern = "lu") %>%
@@ -91,8 +91,8 @@ crop_rasters <- "~/Documents/Very_Large_Data/baseline/zip/" %>%
   map(rast) %>%
   map(crop, bbox)
 urb3 <- rast(crop_rasters) %>% interpolate_raster(source_time, target_time, "AD")
-ggplot() + geom_spatraster(data = urb3, aes(fill = `AD1941`)) + 
-  scale_fill_paletteer_c("scico::bamako", name = "Cropland\n(km2)") + 
+ggplot() + geom_spatraster(data = urb3, aes(fill = `AD1941`)) +
+  scale_fill_paletteer_c("scico::bamako", name = "Cropland\n(km2)") +
   ggtitle("1941")
 ```
 
@@ -101,7 +101,7 @@ Here is cropland combined with urban areas:
 ```{r cropland + urban}
 ggplot() + geom_spatraster(data = urb1 + urb3, aes(fill = `AD1941`)) +
   scale_fill_paletteer_c(`"pals::kovesi.linear_green_5_95_c69"`, direction = -1,
-                         name = "Cropland\n+ urban\n(km2)") + 
+                         name = "Cropland\n+ urban\n(km2)") +
   ggtitle("1941")
 ```
 
@@ -113,23 +113,23 @@ I have data from Project FeederWatch from 1988 to 2020. This dataset has the dis
 usa <- map_data("usa")
 canada <- map_data("mapdata::worldHires", "Canada")
 plan(multisession)
-pfw <- "Data/Validation/FeederWatch" %>% here() %>% 
-  list.files(pattern = "PFW", full.names = T) %>% 
-  map(vroom, show_col_types = F) %>% 
+pfw <- "Data/Validation/FeederWatch" %>% here() %>%
+  list.files(pattern = "PFW", full.names = T) %>%
+  map(vroom, show_col_types = F) %>%
   future_map(ZeroFillPFW, "houfin", rollup = F) %>% bind_rows()
-pfw %>% group_by(LATITUDE, LONGITUDE) %>% 
-  filter(Year==1997) %>% 
-  summarize(Finches = if_else(sum(HOW_MANY)>0, "Present", "Absent")) %>% 
+pfw %>% group_by(LATITUDE, LONGITUDE) %>%
+  filter(Year==1997) %>%
+  summarize(Finches = if_else(sum(HOW_MANY)>0, "Present", "Absent")) %>%
   ggplot() +
-  geom_polygon(data = usa, 
-               aes(x=long, y = lat, group = group), 
-               fill = "gray50", 
+  geom_polygon(data = usa,
+               aes(x=long, y = lat, group = group),
+               fill = "gray50",
                color="black") +
-  geom_polygon(data = canada, aes(x=long, y = lat, group = group), 
-               fill = "gray50", color="black") + 
+  geom_polygon(data = canada, aes(x=long, y = lat, group = group),
+               fill = "gray50", color="black") +
   coord_quickmap(xlim = c(-140, -50), ylim = c(25, 55)) +
   geom_point(aes(x = LONGITUDE, y = LATITUDE, color = Finches), alpha = 0.6) +
-  scale_color_paletteer_d("nbapalettes::huskies") + 
+  scale_color_paletteer_d("nbapalettes::huskies") +
   ggtitle("House Finch Observations in 1996")
 ```
 
@@ -138,21 +138,21 @@ What I need to do is rasterize these data to my study region for the house finch
 ```{r rasterize feeder data}
 region <- qs::qread(here("Data/Input/finch_region.qs"))
 template <- rast(region$region_raster)
-feeder_stack <- pfw %>% group_by(Year) %>% group_split() %>% 
-  map(~group_by(., LATITUDE, LONGITUDE)) %>% 
-  map(~summarize(., feeder_count = n(), .groups = "drop")) %>% 
-  map(vect, geom = c("LONGITUDE", "LATITUDE"), crs = wgs84) %>% 
-  map(project, crs(proj_crs)) %>% 
+feeder_stack <- pfw %>% group_by(Year) %>% group_split() %>%
+  map(~group_by(., LATITUDE, LONGITUDE)) %>%
+  map(~summarize(., feeder_count = n(), .groups = "drop")) %>%
+  map(vect, geom = c("LONGITUDE", "LATITUDE"), crs = wgs84) %>%
+  map(project, crs(proj_crs)) %>%
   map(rasterize, template, field = "feeder_count",
-      background = 0, fun = sum) %>% 
-  map(mask, template) %>% 
-  rast() %>% 
+      background = 0, fun = sum) %>%
+  map(mask, template) %>%
+  rast() %>%
   identity()
 names(feeder_stack) <- 1988:2020 %>% map(~paste0("AD", .))
-ggplot() + 
+ggplot() +
   geom_spatraster(data = feeder_stack, aes(fill = `AD1995`)) +
   scale_fill_paletteer_c(`"pals::ocean.solar"`,
-                         name = "Bird Feeders", trans = "log1p") + 
+                         name = "Bird Feeders", trans = "log1p") +
   ggtitle("1995")
 ```
 
@@ -163,33 +163,33 @@ I have presence data for house finches across a bunch of different sources, each
 First, let's look at the data sources.
 
 ```{r data sources}
-hofi_sample <- vroom("~/Documents/Very_Large_Data/hofi_gbif_qc.tsv") %>% 
+hofi_sample <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/hofi_gbif_qc.tsv") %>%
   filter(decimallongitude>-128, decimallongitude<(-61),
          decimallatitude>15, decimallatitude<54) %>%
   filter(year < 2018, year > 1987)
-data_sources <- hofi_sample %>% pull(datasetkey) %>% unique() %>% 
-  map(~datasets(uuid = .)) %>% 
-  map("data") %>% map_chr("title") %>% 
-  data.frame(Dataset = ., datasetkey = unique(pull(hofi_sample, datasetkey))) %>% 
+data_sources <- hofi_sample %>% pull(datasetkey) %>% unique() %>%
+  map(~datasets(uuid = .)) %>%
+  map("data") %>% map_chr("title") %>%
+  data.frame(Dataset = ., datasetkey = unique(pull(hofi_sample, datasetkey))) %>%
   mutate(Source = c("Museum", "eBird", "Museum", "observation.org",
                     "iNaturalist", "Museum", "Museum", "Museum", "Museum", "Museum",
-                    "naturgucker", "Museum", "Museum", "Sound library", 
-                    "Park data", "Museum", "Museum", "Park data", "Park data", 
-                    "Park data", "Museum", "Museum", "Museum", "Museum", 
+                    "naturgucker", "Museum", "Museum", "Sound library",
+                    "Park data", "Museum", "Museum", "Park data", "Park data",
+                    "Park data", "Museum", "Museum", "Museum", "Museum",
                     "Park data", "Museum", "Museum", "Sequence data", "Museum",
                     "hatikka.fi", "Museum", "Sound library", "Sequence data",
                     "Museum", "Museum", "Great Backyard Bird Count", "Museum",
-                    "MX govt data", "Park data", "Museum", "MX govt data", 
+                    "MX govt data", "Park data", "Museum", "MX govt data",
                     "BioBlitz", "Museum", "Museum", "Museum", "Museum", "BioBlitz",
                     "Museum", "MX govt data", "Ontario Breeding Bird Atlas",
                     "Museum", "Museum", "Museum", "MX govt data", "Park data",
                     "Museum", "Vermont Breeding Bird Atlas", "Sound library",
                     "Park data", "FinBIF", "Point Blue Conservation Science",
                     "Birda", "Museum", "Museum"))
-hofi_sample <- hofi_sample %>% left_join(data_sources) %>% 
+hofi_sample <- hofi_sample %>% left_join(data_sources) %>%
   mutate(Source = fct_lump_min(Source, 100))
-hofi_sample %>% ggplot(aes(y = Source, fill = Source)) + 
-  geom_bar() + 
+hofi_sample %>% ggplot(aes(y = Source, fill = Source)) +
+  geom_bar() +
   scale_x_log10(breaks = c(1, 10, 1000, 10000),
                 labels = c(1, 10, 1000, 10000)) +
   scale_fill_paletteer_d(`"palettetown::natu"`) +
@@ -200,32 +200,32 @@ hofi_sample %>% ggplot(aes(y = Source, fill = Source)) +
 These are the ten categories I'm going to compare, which vary widely in number of observations.
 
 ```{r compare metrics}
-points <- hofi_sample %>% arrange(year) %>% 
-  group_by(year) %>% group_split() %>% 
-  map(~select(., decimallongitude, decimallatitude)) %>% 
-  map(sf_project, from = wgs84, to = proj_crs) %>% 
-  map(as.data.frame) %>% 
-  map(set_names, nm = c("lon", "lat")) %>% 
-  map(vect, crs = crs(proj_crs)) %>% 
+points <- hofi_sample %>% arrange(year) %>%
+  group_by(year) %>% group_split() %>%
+  map(~select(., decimallongitude, decimallatitude)) %>%
+  map(sf_project, from = wgs84, to = proj_crs) %>%
+  map(as.data.frame) %>%
+  map(set_names, nm = c("lon", "lat")) %>%
+  map(vect, crs = crs(proj_crs)) %>%
   identity()
-urban_stack <- urb1 %>% project(template, "sum", threads = T) %>% 
+urban_stack <- urb1 %>% project(template, "sum", threads = T) %>%
   mask(template) %>% .[[49:78]]
-pop_stack <- urb2 %>% project(template, "sum", threads = T) %>% 
+pop_stack <- urb2 %>% project(template, "sum", threads = T) %>%
   mask(template) %>% .[[49:78]]
-crop_stack <- urb3 %>% project(template, "sum", threads = T) %>% 
+crop_stack <- urb3 %>% project(template, "sum", threads = T) %>%
   mask(template) %>% .[[49:78]]
 feeder_stack <- feeder_stack[[1:30]]
 var_names <- c("Urban", "Population", "Cropland", "Feeders")
-extracts <- list(urban_stack, pop_stack, crop_stack, feeder_stack) %>% 
+extracts <- list(urban_stack, pop_stack, crop_stack, feeder_stack) %>%
   map2(var_names, function(r, name) {
     map(1:30, function(i) {
       extract(r[[i]], points[[i]], ID = F) %>% set_names(c(name))
     }) %>% bind_rows()
   })
-hofi_sample %>% arrange(year) %>% bind_cols(extracts) %>% 
-  select(Source, all_of(var_names)) %>% 
-  pivot_longer(var_names, names_to = "Metric", values_to = "Value") %>% 
-  ggplot(aes(y = Source, x = Value, fill = Source)) + geom_boxplot() + 
+hofi_sample %>% arrange(year) %>% bind_cols(extracts) %>%
+  select(Source, all_of(var_names)) %>%
+  pivot_longer(var_names, names_to = "Metric", values_to = "Value") %>%
+  ggplot(aes(y = Source, x = Value, fill = Source)) + geom_boxplot() +
   scale_fill_paletteer_d(`"palettetown::natu"`) +
   theme(legend.position = "none") +
   facet_wrap(~Metric, scales = "free_x")
@@ -237,7 +237,7 @@ I also want to look at correlations, or lack thereof, between these different ur
 
 ```{r correlations}
 hofi_sample %>% arrange(year) %>% bind_cols(extracts) %>%
-  select(all_of(var_names)) %>% 
+  select(all_of(var_names)) %>%
   GGally::ggscatmat()
 ```
 
@@ -250,9 +250,9 @@ I will run the strict urban area SDM first because I have used that variable alr
 ```{r urban area sdm}
 template <- rep(template, 30)
 time(template, tstep = "years") <- c(1988:2017)
-presences <- points %>% map(st_as_sf) %>% bind_rows() %>% 
-  bind_cols(arrange(hofi_sample, year), extracts) %>% 
-  mutate(time = parse_date_time(year, "%Y")) %>% 
+presences <- points %>% map(st_as_sf) %>% bind_rows() %>%
+  bind_cols(arrange(hofi_sample, year), extracts) %>%
+  mutate(time = parse_date_time(year, "%Y")) %>%
   thin_by_cell_time(template)
 absences <- sample_pseudoabs_time(presences, template, 1, return_pres = F) %>%
   group_by(time_step) %>% group_split() %>%
@@ -261,22 +261,22 @@ absences <- sample_pseudoabs_time(presences, template, 1, return_pres = F) %>%
       left_join(extract(pop_stack[[idx]], p, xy = T, ID = F), by = c("x", "y")) %>%
       left_join(extract(crop_stack[[idx]], p, xy = T, ID = F), by = c("x", "y")) %>%
       left_join(extract(feeder_stack[[idx]], p, xy = T, ID = F), by = c("x", "y")) %>% set_names(c("Urban", "x", "y", "Population", "Cropland", "Feeders"))
-  }) %>% 
-  map(~mutate(., class = rep("pseudoabs"))) %>% 
-  map2(parse_date_time(c(1988:2017), "%Y"), ~mutate(.x, time = rep(.y))) %>% 
-  bind_rows() %>% 
+  }) %>%
+  map(~mutate(., class = rep("pseudoabs"))) %>%
+  map2(parse_date_time(c(1988:2017), "%Y"), ~mutate(.x, time = rep(.y))) %>%
+  bind_rows() %>%
   st_as_sf(coords = c("x", "y"), crs = proj_crs)
-sdm_sample <- presences %>% 
-  select(all_of(var_names), time, geometry) %>% 
-  mutate(class = rep("presence")) %>% 
-  bind_rows(absences) %>% 
-  mutate(class = factor(class)) %>% 
-  filter(!if_any(everything(), is.na)) %>% 
-  spatial_initial_split(prop = 0.5, strategy = spatial_block_cv) %>% 
+sdm_sample <- presences %>%
+  select(all_of(var_names), time, geometry) %>%
+  mutate(class = rep("presence")) %>%
+  bind_rows(absences) %>%
+  mutate(class = factor(class)) %>%
+  filter(!if_any(everything(), is.na)) %>%
+  spatial_initial_split(prop = 0.5, strategy = spatial_block_cv) %>%
   identity()
-urban_rec <- sdm_sample %>% 
-  training() %>% 
-  select(-time) %>% 
+urban_rec <- sdm_sample %>%
+  training() %>%
+  select(-time) %>%
   recipe(formula = class ~ Urban)
 urban_models <- workflow_set(
   preproc = list(default = urban_rec),
@@ -286,18 +286,18 @@ urban_models <- workflow_set(
     glm = sdm_spec_glm()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 urban_cv <- spatial_block_cv(training(sdm_sample), v = 5, method = "random")
 urban_models <- urban_models %>%
-  workflow_map("tune_grid", resamples = urban_cv, grid = 20, 
+  workflow_map("tune_grid", resamples = urban_cv, grid = 20,
                metrics = sdm_metric_set(),
                verbose = TRUE)
-urban_fit <- fit_best(urban_models, metric = "boyce_cont") %>% 
+urban_fit <- fit_best(urban_models, metric = "boyce_cont") %>%
   last_fit(sdm_sample, metrics = sdm_metric_set())
-pop_rec <- sdm_sample %>% 
-  training() %>% 
-  select(-time) %>% 
+pop_rec <- sdm_sample %>%
+  training() %>%
+  select(-time) %>%
   recipe(formula = class ~ Population)
 pop_models <- workflow_set(
   preproc = list(default = pop_rec),
@@ -307,17 +307,17 @@ pop_models <- workflow_set(
     glm = sdm_spec_glm()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 pop_models <- pop_models %>%
-  workflow_map("tune_grid", resamples = urban_cv, grid = 20, 
+  workflow_map("tune_grid", resamples = urban_cv, grid = 20,
                metrics = sdm_metric_set(),
                verbose = TRUE)
-pop_fit <- fit_best(pop_models, metric = "boyce_cont") %>% 
+pop_fit <- fit_best(pop_models, metric = "boyce_cont") %>%
   last_fit(sdm_sample, metrics = sdm_metric_set())
-crop_rec <- sdm_sample %>% 
-  training() %>% 
-  select(-time) %>% 
+crop_rec <- sdm_sample %>%
+  training() %>%
+  select(-time) %>%
   recipe(formula = class ~ Cropland)
 crop_models <- workflow_set(
   preproc = list(default = crop_rec),
@@ -326,17 +326,17 @@ crop_models <- workflow_set(
     gbm = sdm_spec_boost_tree()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 crop_models <- crop_models %>%
-  workflow_map("tune_grid", resamples = urban_cv, grid = 20, 
+  workflow_map("tune_grid", resamples = urban_cv, grid = 20,
                metrics = sdm_metric_set(),
                verbose = TRUE)
-crop_fit <- fit_best(crop_models, metric = "boyce_cont") %>% 
+crop_fit <- fit_best(crop_models, metric = "boyce_cont") %>%
   last_fit(sdm_sample, metrics = sdm_metric_set())
-feeder_rec <- sdm_sample %>% 
-  training() %>% 
-  select(-time) %>% 
+feeder_rec <- sdm_sample %>%
+  training() %>%
+  select(-time) %>%
   recipe(formula = class ~ Feeders)
 feeder_models <- workflow_set(
   preproc = list(default = feeder_rec),
@@ -345,16 +345,16 @@ feeder_models <- workflow_set(
     gbm = sdm_spec_boost_tree()
   ),
   cross = T
-) %>% 
+) %>%
   option_add(control = control_ensemble_grid())
 feeder_models <- feeder_models %>%
-  workflow_map("tune_grid", resamples = urban_cv, grid = 20, 
+  workflow_map("tune_grid", resamples = urban_cv, grid = 20,
                metrics = sdm_metric_set(),
                verbose = TRUE)
-feeder_fit <- fit_best(feeder_models, metric = "boyce_cont") %>% 
+feeder_fit <- fit_best(feeder_models, metric = "boyce_cont") %>%
   last_fit(sdm_sample, metrics = sdm_metric_set())
-list(urban = urban_fit, population = pop_fit, cropland = crop_fit, 
-     feeders = feeder_fit) %>% 
+list(urban = urban_fit, population = pop_fit, cropland = crop_fit,
+     feeders = feeder_fit) %>%
   map(collect_metrics)
 ```
 
@@ -369,27 +369,27 @@ If we consider the invasive range of the house finch, eastern North America, sta
 First let's look at occurrence over time in the invasive range.
 
 ```{r invasive range occurrences}
-hofi_sample <- vroom("~/Documents/Very_Large_Data/hofi_gbif_qc.tsv") %>% 
+hofi_sample <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/hofi_gbif_qc.tsv") %>%
   filter(decimallongitude>-128, decimallongitude<(-61),
          decimallatitude>15, decimallatitude<54) %>%
-  filter(year < 2018, year > 1939) %>% 
-  add_row(year = 1941, decimallatitude = 40.614167, 
-          decimallongitude = -73.536111) %>% 
-  add_row(year = 1944, decimallatitude = 40.641944, 
+  filter(year < 2018, year > 1939) %>%
+  add_row(year = 1941, decimallatitude = 40.614167,
+          decimallongitude = -73.536111) %>%
+  add_row(year = 1944, decimallatitude = 40.641944,
           decimallongitude = -73.694167)
-points <- hofi_sample %>% 
-    st_as_sf(coords = c("decimallongitude", "decimallatitude"), 
-             crs = crs(wgs84)) %>% 
-    st_transform(crs(proj_crs)) %>% 
-  bind_cols(st_coordinates(.)) %>% 
+points <- hofi_sample %>%
+    st_as_sf(coords = c("decimallongitude", "decimallatitude"),
+             crs = crs(wgs84)) %>%
+    st_transform(crs(proj_crs)) %>%
+  bind_cols(st_coordinates(.)) %>%
   filter(X > (-333881), Y > (-1059959))
-points %>% 
-  filter(year %in% seq(1941, 2017, by = 15)) %>% 
+points %>%
+  filter(year %in% seq(1941, 2017, by = 15)) %>%
   ggplot() +
   geom_spatraster(data = template[[1]] %>% is.na()) +
   scale_fill_paletteer_d("nbapalettes::rockets_city") +
   theme(legend.position = "none") +
-  geom_sf(col = "white") + 
+  geom_sf(col = "white") +
   xlim(-333881, 2638496) +
   ylim(-1059959, 2933161) +
   facet_wrap(~year)
@@ -400,9 +400,9 @@ points %>%
 Next, to get a better sense of conductance, I will determine the year of first sighting of house finches for each grid cell in the invasive range.
 
 ```{r year of first sighting}
-first_sighting <- points %>% select(X, Y, year) %>% 
+first_sighting <- points %>% select(X, Y, year) %>%
   rasterize(template, field = "year", fun = min)
-ggplot() + 
+ggplot() +
   geom_spatraster(data = first_sighting, aes(fill = min)) +
   scale_fill_paletteer_c("pals::ocean.tempo", name = "First Sighted") +
   xlim(-333881, 2638496) +
@@ -412,16 +412,16 @@ ggplot() +
 As expected, there is a correlation between year of first sighting and distance from Jones Beach (the location of the very first sighting in the invasive range.) So the really interesting metric is the anomaly from the expected relationship between year of first sighting and distance from Jones Beach.
 
 ```{r year of first sighting distance to jones beach}
-dist_raster <- st_distance(points %>% filter(year == 1941), 
+dist_raster <- st_distance(points %>% filter(year == 1941),
             st_as_sf(
               region$coordinates %>% filter(x > (-333881), y > (-1059959)),
               coords = c("x", "y"),
               crs = proj_crs
-            )) %>% as.vector() %>% 
-  bind_cols(region$coordinates %>% filter(x > (-333881), y > (-1059959))) %>% 
-  set_names(c("distance", "x", "y")) %>% 
+            )) %>% as.vector() %>%
+  bind_cols(region$coordinates %>% filter(x > (-333881), y > (-1059959))) %>%
+  set_names(c("distance", "x", "y")) %>%
   st_as_sf(coords = c("x", "y"),
-              crs = proj_crs) %>% 
+              crs = proj_crs) %>%
   rasterize(template, field = "distance", fun = mean)
 cor(values(first_sighting), values(dist_raster), use = "complete.obs")
 ```
@@ -453,15 +453,15 @@ presence_thinned <- points %>%
   group_by(year) %>%
   group_split() %>%
   map_at(3:64, thin_by_cell, raster = template, coords = c("X", "Y"))
-distances <- presence_thinned %>% 
+distances <- presence_thinned %>%
   map(st_distance,
       st_as_sf(
         region$coordinates %>% filter(x > (-333881), y > (-1059959)),
         coords = c("x", "y"),
         crs = proj_crs
       ))
-random_cell <- region$coordinates %>% filter(x > (-333881), y > (-1059959)) %>% 
-  rownames_to_column("cell") %>% mutate(across(everything(), as.numeric)) %>% 
+random_cell <- region$coordinates %>% filter(x > (-333881), y > (-1059959)) %>%
+  rownames_to_column("cell") %>% mutate(across(everything(), as.numeric)) %>%
   sample_n(1)
 ggplot() +
   geom_spatraster(data = template[[1]] %>% is.na()) +
@@ -471,9 +471,9 @@ ggplot() +
   xlim(-333881, 2638496) +
   ylim(-1059959, 2933161) +
   ggtitle("Random cell")
-distances %>% map(~.[,random_cell$cell]) %>% map_dbl(min, na.rm = T) %>% 
-  data.frame(distance = ., Year = pull(points, year) %>% unique() %>% sort()) %>% 
-  ggplot(aes(x = Year, y = distance)) + geom_line() + 
+distances %>% map(~.[,random_cell$cell]) %>% map_dbl(min, na.rm = T) %>%
+  data.frame(distance = ., Year = pull(points, year) %>% unique() %>% sort()) %>%
+  ggplot(aes(x = Year, y = distance)) + geom_line() +
   geom_smooth(method = "lm") +
   ylab("Distance to nearest finch-occupied cell (m)") +
   ylim(0, NA)
@@ -483,20 +483,20 @@ There is a bunch of wiggle in here caused by erratic sightings in other cells. I
 
 ```{r distance to finch occupied cell 2}
 sightings <- points %>%
-  select(-all_of(c("X", "Y"))) %>% 
+  select(-all_of(c("X", "Y"))) %>%
   group_by(year) %>%
   group_split() %>%
-  map_at(3:64, thin_by_cell, raster = template) %>% 
+  map_at(3:64, thin_by_cell, raster = template) %>%
   accumulate(bind_rows)
-distances <- sightings %>% 
+distances <- sightings %>%
   map(st_distance,
       st_as_sf(
         region$coordinates %>% filter(x > (-333881), y > (-1059959)),
         coords = c("x", "y"),
         crs = proj_crs
       ))
-random_cell <- region$coordinates %>% filter(x > (-333881), y > (-1059959)) %>% 
-  rownames_to_column("cell") %>% mutate(across(everything(), as.numeric)) %>% 
+random_cell <- region$coordinates %>% filter(x > (-333881), y > (-1059959)) %>%
+  rownames_to_column("cell") %>% mutate(across(everything(), as.numeric)) %>%
   sample_n(1)
 ggplot() +
   geom_spatraster(data = template[[1]] %>% is.na()) +
@@ -506,8 +506,8 @@ ggplot() +
   xlim(-333881, 2638496) +
   ylim(-1059959, 2933161) +
   ggtitle("Random cell")
-distances %>% map(~.[,random_cell$cell]) %>% map_dbl(min, na.rm = T) %>% 
-  data.frame(distance = ., Year = pull(points, year) %>% unique() %>% sort()) %>% 
-  ggplot(aes(x = Year, y = distance/1000)) + geom_line() + 
+distances %>% map(~.[,random_cell$cell]) %>% map_dbl(min, na.rm = T) %>%
+  data.frame(distance = ., Year = pull(points, year) %>% unique() %>% sort()) %>%
+  ggplot(aes(x = Year, y = distance/1000)) + geom_line() +
   ylab("Distance to nearest finch-occupied cell (km)") + ylim(0, NA)
 ```

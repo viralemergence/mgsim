@@ -5,7 +5,7 @@ library(readr)
 library(metaRange)
 library(epizootic)
 library(poems)
-library(qs)
+library(qs2)
 library(terra)
 library(here)
 library(doParallel)
@@ -17,13 +17,13 @@ incomplete_runs <- results_dir |>
   list.files(full.names = T) |>
   map_lgl(\(dir) {
     files <- list.files(dir, full.names = T)
-    
+
     # Check file sizes - all files must be at least 77 bytes
     file_sizes <- file.size(files)
     if (any(file_sizes < 77, na.rm = TRUE)) {
-      return(TRUE)  # incomplete
+      return(TRUE) # incomplete
     }
-    
+
     # Extract numeric prefixes from filenames (everything before the first underscore)
     file_names <- list.files(dir)
     prefixes <- sub("_.*", "", file_names) |> as.integer()
@@ -31,11 +31,11 @@ incomplete_runs <- results_dir |>
 
     # Check if max timestep is less than 54, or if there are gaps in the sequence
     if (max_timestep < 54) {
-      TRUE  # incomplete
+      TRUE # incomplete
     } else {
       # Check if all numbers from 1 to max_timestep are present
       expected <- 1:max_timestep
-      !all(expected %in% prefixes)  # incomplete if not all expected are present
+      !all(expected %in% prefixes) # incomplete if not all expected are present
     }
   }) |>
   which()

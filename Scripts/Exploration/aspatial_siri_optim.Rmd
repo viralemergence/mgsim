@@ -26,8 +26,8 @@ bc_metrics <- data.frame(min_prevalence = map_dbl(best_case_sims, min_prevalence
            peak_prevalence = map_dbl(best_case_sims, ~peak_prevalence(., format = "metric")),
            sim = 1:5000)
 ggplot(bc_metrics, aes(y = min_prevalence, x = peak_prevalence)) + geom_point()
-bc_metrics %>% arrange(peak_prevalence, min_prevalence) %>% head(10) %>% pull(sim) %>% best_case_sims[.] %>% 
-  Reduce(`+`, .) %>% `/`(10) %>% 
+bc_metrics %>% arrange(peak_prevalence, min_prevalence) %>% head(10) %>% pull(sim) %>% best_case_sims[.] %>%
+  Reduce(`+`, .) %>% `/`(10) %>%
   pivot_longer(Sa:I2a, names_to = "State", values_to = "Count") %>%
   ggplot(aes(x = Day, y = Count, group = State)) +
   geom_line(aes(col = State), linewidth = 1.2) +
@@ -42,7 +42,7 @@ I will generate 5,000 parameter combinations. This is less than is ideal, but gi
 library(poems)
 nsims <- 1000
 lhs_generator <- LatinHypercubeSampler$new()
-lhs_generator$set_uniform_parameter("summer_length", lower = 100, upper = 200, 
+lhs_generator$set_uniform_parameter("summer_length", lower = 100, upper = 200,
                                     decimals = 0)
 lhs_generator$set_poisson_parameter("birth", lambda = 8.509018)
 lhs_generator$set_uniform_parameter("beta_Sa_winter", lower = 0, upper = 0.07588)
@@ -68,7 +68,7 @@ lhs_generator$set_beta_parameter("recovery_I1", alpha = 9.347533,
 lhs_generator$set_beta_parameter("recovery_I2", alpha = 1.181112,
                                  beta = 29.18489)
 sample_data <- lhs_generator$generate_samples(number = nsims, random_seed = 2093854) %>%
-  mutate(birth = birth/summer_length, 
+  mutate(birth = birth/summer_length,
          mortality_Sj_winter = mortality_Sj_winter / (365-summer_length),
          mortality_Sa_winter = mortality_Sa_winter / (365-summer_length),
          mortality_Sj_summer = mortality_Sj_summer / summer_length
@@ -92,9 +92,9 @@ summer_init <- c(
   I2j = 0,
   I2a = 0
 )
-inputs_list <- sample_data %>% rowwise() %>% group_split() %>% 
+inputs_list <- sample_data %>% rowwise() %>% group_split() %>%
   map(aspatial_siri_prep, init = summer_init)
-folder <- "/Users/caryinstitute/Documents/Very_Large_Data/aspatial_sims"
+folder <- "~/Documents/Very_Large_Data/mgsim/aspatial_sims"
 plan(multisession)
 aspatial_sim(inputs_list, 1000, 200, folder)
 ```
@@ -111,14 +111,14 @@ plan(multisession)
 #   future_map(., ~ map(., function(x) {
 #     which.max((x$I1a + x$I1j + x$I2a + x$I2j)/(x$I1a + x$I1j + x$I2a + x$I2j + x$Sa + x$Sj + x$Rj + x$Ra))
 #   }))
-peak_day <- folder %>% dir_ls() %>% 
+peak_day <- folder %>% dir_ls() %>%
   future_map(function(f) {
     x <- data.table::fread(f)
     peak_prevalence(x, format = "day")
   })
-peak_day %>% flatten_int() %>% 
-  ggplot(data = NULL, mapping = aes(x = .)) + geom_density() + 
-  xlab("Day of Peak Prevalence") + 
+peak_day %>% flatten_int() %>%
+  ggplot(data = NULL, mapping = aes(x = .)) + geom_density() +
+  xlab("Day of Peak Prevalence") +
   geom_vline(xintercept = 167, linetype = "dashed", col = "blue") +
   geom_vline(xintercept = 214, linetype = "dashed", col = "blue") +
   geom_vline(xintercept = 320, linetype = "dashed", col = "blue") +
@@ -138,22 +138,22 @@ min_prev <- folder %>% dir_ls() %>%
     x <- data.table::fread(f)
     min_prevalence(x)
   })
-indices <- folder %>% dir_ls() %>% map(~str_split(., "_")) %>% 
-  map(1) %>% 
+indices <- folder %>% dir_ls() %>% map(~str_split(., "_")) %>%
+  map(1) %>%
   map(~.[c(6, 7)]) %>%
   map(~str_extract(., "[0-9]+")) %>%
   map(as.numeric) %>%
-  map(set_names, nm = c("index", "sample")) %>% 
-  map(t) %>% 
-  map(as.data.frame) %>% 
-  list_rbind() %>% 
+  map(set_names, nm = c("index", "sample")) %>%
+  map(t) %>%
+  map(as.data.frame) %>%
+  list_rbind() %>%
   identity()
 sim_results <- data.frame(peak_day = flatten_int(peak_day),
-                          min_prevalence = flatten_dbl(min_prev)) %>% 
-  bind_cols(indices) %>% 
+                          min_prevalence = flatten_dbl(min_prev)) %>%
+  bind_cols(indices) %>%
   left_join(sample_data)
-min_prev %>% flatten_dbl() %>% 
-  ggplot(data = NULL, mapping = aes(x = .)) + geom_density() + 
+min_prev %>% flatten_dbl() %>%
+  ggplot(data = NULL, mapping = aes(x = .)) + geom_density() +
   xlab("Minimum Prevalence Metric")
 ```
 
@@ -161,7 +161,7 @@ Very few of the simulations are able to hit the target on minimum prevalence, bu
 
 ```{r relationship between metrics}
 ggplot(sim_results, aes(x = peak_day, y = min_prevalence)) + geom_point() +
-  xlab("Day of Peak Prevalence") + 
+  xlab("Day of Peak Prevalence") +
   geom_vline(xintercept = 167, linetype = "dashed", col = "blue") +
   geom_vline(xintercept = 214, linetype = "dashed", col = "blue") +
   geom_vline(xintercept = 320, linetype = "dashed", col = "blue") +
@@ -178,11 +178,11 @@ Here I will perform a sensitivity analysis on the day of peak prevalence metric 
 
 ```{r tune hyperparameters peak prevalence}
 library(tidymodels)
-tree_rec <- sim_results %>% 
+tree_rec <- sim_results %>%
   recipe(formula = peak_day ~ .) %>%
   update_role(index, new_role = "ID") %>%
-  update_role(sample, new_role = "ID") %>% 
-  step_rm(min_prevalence) %>% 
+  update_role(sample, new_role = "ID") %>%
+  step_rm(min_prevalence) %>%
   prep()
 
 tune_spec <- rand_forest(
@@ -198,7 +198,7 @@ tune_wf <- workflow() %>%
   add_model(tune_spec)
 
 my.cluster <- parallel::makeCluster(
-  8, 
+  8,
   type = "PSOCK"
   )
 
@@ -248,7 +248,7 @@ regular_res %>%
 Here I will perform the sensitivity analysis itself.
 
 ```{r sensitivity analysis peak day}
-sim_res <- select(sim_results, -sample, -index, -min_prevalence) %>% 
+sim_res <- select(sim_results, -sample, -index, -min_prevalence) %>%
   filter(complete.cases(.))
 aspatial_sens <- randomForest(peak_day  ~ ., data = sim_res,
                      mtry = 2,
@@ -272,11 +272,11 @@ I begin once again by tuning the hyperparameters.
 
 ```{r tune hyperparameters min prevalence}
 library(tidymodels)
-tree_rec <- sim_results %>% 
+tree_rec <- sim_results %>%
   recipe(formula = min_prevalence ~ .) %>%
   update_role(index, new_role = "ID") %>%
-  update_role(sample, new_role = "ID") %>% 
-  step_rm(peak_day) %>% 
+  update_role(sample, new_role = "ID") %>%
+  step_rm(peak_day) %>%
   prep()
 
 tune_spec <- rand_forest(
@@ -292,7 +292,7 @@ tune_wf <- workflow() %>%
   add_model(tune_spec)
 
 my.cluster <- parallel::makeCluster(
-  8, 
+  8,
   type = "PSOCK"
   )
 
@@ -342,7 +342,7 @@ regular_res %>%
 Here I perform the sensitivity analysis.
 
 ```{r sensitivity analysis minimum prevalence}
-sim_res <- select(sim_results, -sample, -index, -peak_day) %>% 
+sim_res <- select(sim_results, -sample, -index, -peak_day) %>%
   filter(complete.cases(.))
 aspatial_sens2 <- randomForest(min_prevalence  ~ ., data = sim_res,
                      mtry = 3,
@@ -381,7 +381,7 @@ peak_prevalence_penalty <- function(x) {
     }
     return(y)
 }
-sim_results <- sim_results %>% 
+sim_results <- sim_results %>%
   mutate(peak_prevalence = map_int(peak_day, peak_prevalence_penalty))
 ggplot(sim_results, aes(x = peak_prevalence)) + geom_density()
 ```
@@ -399,17 +399,17 @@ aspatial_validator <- Validator$new(simulation_parameters = sample_parameters,
                                     observed_metric_targets = targets,
                                     output_dir = tempdir())
 aspatial_validator$run(tolerance = 1e-04)
-ens_mean <- map2(aspatial_validator$selected_simulations$index, 
+ens_mean <- map2(aspatial_validator$selected_simulations$index,
      aspatial_validator$selected_simulations$weight, function(x, y) {
        i <- sim_results[x,]$index
        s <- sim_results[x,]$sample
-       data.table::fread(file.path(folder, paste0("aspatial_sim_", i, "_", s, ".csv"))) %>% 
-           `*`(y) %>% 
+       data.table::fread(file.path(folder, paste0("aspatial_sim_", i, "_", s, ".csv"))) %>%
+           `*`(y) %>%
            identity()
-}) %>% 
-  map(as.data.frame) %>% 
-  Reduce(`+`, .) %>% 
-  `/`(sum(aspatial_validator$selected_simulations$weight)) %>% 
+}) %>%
+  map(as.data.frame) %>%
+  Reduce(`+`, .) %>%
+  `/`(sum(aspatial_validator$selected_simulations$weight)) %>%
   identity()
 ens_mean %>% pivot_longer(Sa:I2a, names_to = "State", values_to = "Count") %>%
   ggplot(aes(x = Day, y = Count, group = State)) +
@@ -418,7 +418,7 @@ ens_mean %>% pivot_longer(Sa:I2a, names_to = "State", values_to = "Count") %>%
   ggtitle("Mean of 20 simulations")
 top_index <- aspatial_validator$selected_simulations[which.max(aspatial_validator$selected_simulations$weight),]$index
 top_model <- data.table::fread(file.path(folder, paste0("aspatial_sim_", sim_results[top_index,]$index, "_", sim_results[140109,]$sample, ".csv")))
-top_model %>% 
+top_model %>%
   pivot_longer(Sa:I2a, names_to = "State", values_to = "Count") %>%
   ggplot(aes(x = Day, y = Count, group = State)) +
   geom_line(aes(col = State), linewidth = 1.2) +
@@ -432,7 +432,7 @@ The results still don't look as good as what I got from my "best case scenario" 
 ```{r round 3}
 nsims <- 500
 lhs_generator <- LatinHypercubeSampler$new()
-lhs_generator$set_uniform_parameter("summer_length", lower = 100, upper = 200, 
+lhs_generator$set_uniform_parameter("summer_length", lower = 100, upper = 200,
                                     decimals = 0)
 lhs_generator$set_poisson_parameter("birth", lambda = 8.509018)
 lhs_generator$set_uniform_parameter("beta_Sa_winter", lower = 0, upper = 0.007588)
@@ -469,13 +469,13 @@ summer_init <- c(
   I2j = 0,
   I2a = 0
 )
-inputs_list <- sample_data %>% rowwise() %>% group_split() %>% 
+inputs_list <- sample_data %>% rowwise() %>% group_split() %>%
   map(aspatial_siri_prep, init = summer_init)
-folder <- "/Users/caryinstitute/Documents/Very_Large_Data/aspatial_sims"
+folder <- "~/Documents/Very_Large_Data/mgsim/aspatial_sims"
 plan(multisession)
 aspatial_sim(inputs_list, 1500, 100, folder)
 plan(multisession)
-peak_day <- folder %>% dir_ls() %>% 
+peak_day <- folder %>% dir_ls() %>%
   future_map(function(f) {
     x <- data.table::fread(f)
     peak_prevalence(x, format = "day")
@@ -485,19 +485,19 @@ min_prev <- folder %>% dir_ls() %>%
     x <- data.table::fread(f)
     min_prevalence(x)
   })
-indices <- folder %>% dir_ls() %>% map(~str_split(., "_")) %>% 
-  map(1) %>% 
+indices <- folder %>% dir_ls() %>% map(~str_split(., "_")) %>%
+  map(1) %>%
   map(~.[c(6, 7)]) %>%
   map(~str_extract(., "[0-9]+")) %>%
   map(as.numeric) %>%
-  map(set_names, nm = c("index", "sample")) %>% 
-  map(t) %>% 
-  map(as.data.frame) %>% 
-  list_rbind() %>% 
+  map(set_names, nm = c("index", "sample")) %>%
+  map(t) %>%
+  map(as.data.frame) %>%
+  list_rbind() %>%
   identity()
 sim_results <- data.frame(peak_day = flatten_int(peak_day),
-                          min_prevalence = flatten_dbl(min_prev)) %>% 
-  bind_cols(indices) %>% 
+                          min_prevalence = flatten_dbl(min_prev)) %>%
+  bind_cols(indices) %>%
   left_join(sample_data, by = join_by(sample))
 peak_prevalence_penalty <- function(x) {
     if (x %in% 167:214) {
@@ -510,7 +510,7 @@ peak_prevalence_penalty <- function(x) {
     }
     return(y)
 }
-sim_results <- sim_results %>% 
+sim_results <- sim_results %>%
   mutate(peak_prevalence = map_int(peak_day, peak_prevalence_penalty))
 targets <- c(min_prevalence = 0, peak_prevalence = 0)
 sample_parameters <- sim_results %>% select(summer_length:recovery_I2)
@@ -520,19 +520,19 @@ aspatial_validator <- Validator$new(simulation_parameters = sample_parameters,
                                     observed_metric_targets = targets,
                                     output_dir = tempdir())
 aspatial_validator$run(tolerance = 0.0001)
-ensemble <- map2(aspatial_validator$selected_simulations$index, 
+ensemble <- map2(aspatial_validator$selected_simulations$index,
      aspatial_validator$selected_simulations$weight, function(x, y) {
        i <- sim_results[x,]$index
        s <- sim_results[x,]$sample
-      data.table::fread(file.path(folder, paste0("aspatial_sim_", i, "_", s, ".csv"))) %>% 
-           `*`(y) %>% 
+      data.table::fread(file.path(folder, paste0("aspatial_sim_", i, "_", s, ".csv"))) %>%
+           `*`(y) %>%
            identity()
-}) %>% 
-  map(as.data.frame) %>% 
-  Reduce(`+`, .) %>% 
-  `/`(sum(aspatial_validator$selected_simulations$weight)) %>% 
+}) %>%
+  map(as.data.frame) %>%
+  Reduce(`+`, .) %>%
+  `/`(sum(aspatial_validator$selected_simulations$weight)) %>%
   identity()
-ensemble %>% 
+ensemble %>%
   pivot_longer(Sa:I2a, names_to = "State", values_to = "Count") %>%
   ggplot(aes(x = Day, y = Count, group = State)) +
   geom_line(aes(col = State), linewidth = 1.2) +
@@ -540,7 +540,7 @@ ensemble %>%
   ggtitle("Mean of 25 simulations")
 top_index <- aspatial_validator$selected_simulations[which.max(aspatial_validator$selected_simulations$weight),]$index
 top_model <- data.table::fread(file.path(folder, paste0("aspatial_sim_", sim_results[top_index,]$index, "_", sim_results[140109,]$sample, ".csv")))
-top_model %>% 
+top_model %>%
   pivot_longer(Sa:I2a, names_to = "State", values_to = "Count") %>%
   ggplot(aes(x = Day, y = Count, group = State)) +
   geom_line(aes(col = State), linewidth = 1.2) +
@@ -556,7 +556,7 @@ This still isn't working. It's time to really delve into why the "best case scen
 For reference, here is how the validation metrics from the "best case scenario" simulations look compared with the 550,000 simulations I just did.
 
 ```{r compare metrics}
-ggplot(sim_results, aes(x = peak_prevalence, y = min_prevalence)) + 
+ggplot(sim_results, aes(x = peak_prevalence, y = min_prevalence)) +
   geom_point(alpha = 0.4) +
   geom_point(data = bc_metrics, aes(x = peak_prevalence, y = min_prevalence),
              color = "red", alpha = 0.5) +
@@ -566,15 +566,15 @@ ggplot(sim_results, aes(x = peak_prevalence, y = min_prevalence)) +
 It is apparent that some of the best case scenario simulations (shown in red) are able to hit both validation targets (0, 0) while all my nice Latin hypercube sampling cannot. To figure out why, I first need to compare the parameter values I used in these successful simulations against the Latin hypercube sampling I've done in my large simulations rounds since then.
 
 ```{r best case scenario}
-data.frame(summer_length = 182, birth = 15/182, beta_Sa_winter = 0.00002, 
-           beta_Sa_summer = 0.00001, Sj_multiplier = 2, beta_I2_modifier = 0.392, 
+data.frame(summer_length = 182, birth = 15/182, beta_Sa_winter = 0.00002,
+           beta_Sa_summer = 0.00001, Sj_multiplier = 2, beta_I2_modifier = 0.392,
            mortality_Sj_winter = 0.3/182, mortality_Sa_winter = 0.3/182,
            mortality_Sj_summer = 0.4/182,
-           mortality_I1j_winter = 0.3/182 + 0.105/182, 
-           mortality_I1a_winter = 0.3/182 + 0.105/182, 
-           mortality_I2_modifier = (0.105/182)*0.4770876, 
-           mortality_I1j_summer = 0.4/182 + 0.105/182, 
-           mortality_I1a_summer = 0.105/182, 
+           mortality_I1j_winter = 0.3/182 + 0.105/182,
+           mortality_I1a_winter = 0.3/182 + 0.105/182,
+           mortality_I2_modifier = (0.105/182)*0.4770876,
+           mortality_I1j_summer = 0.4/182 + 0.105/182,
+           mortality_I1a_summer = 0.105/182,
            mortality_I2j_summer = 0.4/182 + (0.105/182)*0.4770876,
            mortality_I2a_summer = (0.105/182)*0.4770876, recovery_I1 = 0.05714286,
            recovery_I2 = 0.1)

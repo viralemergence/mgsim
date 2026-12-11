@@ -1,5 +1,5 @@
 library(tidyverse)
-library(qs)
+library(qs2)
 library(ks)
 
 demo_params <- read_csv(here("Data/Input/sample_data_round2b.csv"))

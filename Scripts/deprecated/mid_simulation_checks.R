@@ -1,4 +1,4 @@
-library(qs)
+library(qs2)
 library(tidyverse)
 library(epizootic)
 library(furrr)
@@ -18,6 +18,9 @@ ranges <- list.files(data_dir, pattern = "qs", full.names = TRUE) |>
     sum(mat$abundance[, 59, 2] > 0)
   })
 sim <- list.files(data_dir, pattern = "qs", full.names = TRUE) |>
-  gtools::mixedsort() %>% .[[44]] |> qread()
-region$raster_from_values(sim$abundance[ , 59, 2]) |> raster::plot(xlim = c(0, 3e06))
-sim$abundance[3531, ,]
+  gtools::mixedsort() %>%
+  .[[44]] |>
+  qread()
+region$raster_from_values(sim$abundance[, 59, 2]) |>
+  raster::plot(xlim = c(0, 3e06))
+sim$abundance[3531, , ]

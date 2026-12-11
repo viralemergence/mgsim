@@ -16,8 +16,8 @@ library(rasterVis)
 library(paletteer)
 library(cowplot)
 i_am("Scripts/Exploration/ebird.qmd")
-path <- ebirdst_download(species = "houfin", 
-                         path = "~/Documents/Very_Large_Data/ebird",
+path <- ebirdst_download(species = "houfin",
+                         path = "~/Documents/Very_Large_Data/mgsim/ebird",
                          tifs_only = FALSE)
 # load the mapping parameters
 fac_parameters <- load_fac_map_parameters(path)
@@ -30,8 +30,8 @@ hofi_ext <- load_ranges(path, resolution = "lr") %>% ext()
 ```{r}
 # seasonal, low res, smoothed ranges
 ranges <- load_ranges(path, resolution = "lr") %>% st_transform(crs)
-countries <- ne_countries(returnclass = "sf") %>% 
-  st_transform(crs) %>% 
+countries <- ne_countries(returnclass = "sf") %>%
+  st_transform(crs) %>%
   st_crop(ranges)
 ggplot() +
   geom_sf(data = countries, aes(geometry = geometry)) +
@@ -45,7 +45,7 @@ This range polygon is incredibly useful as a validation pattern for the end of t
 ```{r weekly data}
 # weekly,  median occurrence
 occ_lr <- load_raster(path, product = "occurrence", period = "seasonal",
-                      resolution = "lr") %>% 
+                      resolution = "lr") %>%
   project(crs) %>% crop(ranges)
 plot(occ_lr, axes = FALSE)
 ```
@@ -56,8 +56,8 @@ This I can use as a test dataset for occurrence probability from the house finch
 
 ```{r abundance}
 # weekly, low res, abundance confidence intervals
-abd_mean <- load_raster(path, product = "abundance", metric = "median", 
-                         resolution = "lr") %>% 
+abd_mean <- load_raster(path, product = "abundance", metric = "median",
+                         resolution = "lr") %>%
   project(crs) %>% crop(ranges)
 pal <- c("#000000FF", paletteer_d("RColorBrewer::YlOrRd"))
 abd_mean %>% mean() %>% gplot() +

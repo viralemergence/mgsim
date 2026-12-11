@@ -306,9 +306,10 @@ ensemble_mean <- function(samples, weights, compartment, data_dir) {
     dplyr::select(index, Year, season)
 
   file_info <- dir_vec |>
-    lapply(list.files, full.names = TRUE) |>
+    map(list.files, full.names = TRUE) |>
     lapply(\(paths) {
-      parsed <- tibble::tibble(path = paths) |>
+      qs2_paths <- paths[stringr::str_detect(paths, "\\.qs2$")]
+      parsed <- tibble::tibble(path = qs2_paths) |>
         dplyr::mutate(
           file = basename(path),
           index = readr::parse_number(stringr::str_extract(file, "^\\d+")),

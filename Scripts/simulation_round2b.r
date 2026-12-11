@@ -5,7 +5,7 @@ library(readr)
 library(metaRange)
 library(epizootic)
 library(poems)
-library(qs)
+library(qs2)
 library(terra)
 library(here)
 library(doParallel)
@@ -13,9 +13,16 @@ i_am("mgsim/Scripts/simulation_round2b.r")
 data_dir <- here("mgsim/Data_minimal/Input")
 results_dir <- "/glade/work/pilowskyj/Round2c" # production
 run_indices <- list.files(results_dir) |> map_chr(substring, 11) |> as.integer()
-incomplete_runs <- results_dir |> list.files(full.names = T) |> map(list.files) |> 
-  map_int(length) |> map_lgl(\(x) x < 212) |> which()
-incomplete_sims <- c(run_indices[incomplete_runs], setdiff(1:10000, run_indices)) |> 
+incomplete_runs <- results_dir |>
+  list.files(full.names = T) |>
+  map(list.files) |>
+  map_int(length) |>
+  map_lgl(\(x) x < 212) |>
+  which()
+incomplete_sims <- c(
+  run_indices[incomplete_runs],
+  setdiff(1:10000, run_indices)
+) |>
   sort()
 write_csv(
   data.frame(sim_index = incomplete_sims),
@@ -565,7 +572,7 @@ sim_manager <- metaRangeParallel$new(
   simulation_template = sim,
   generators = list(juvenile_dispersal_gen, adult_dispersal_gen, abundance_gen),
   # sample_data = sample_data[1:n_sims, ], # testing
-  sample_data = sample_data[incomplete_sims,], # production
+  sample_data = sample_data[incomplete_sims, ], # production
   register_parallel = TRUE,
   parallel_threads = numCores,
   results_dir = results_dir,

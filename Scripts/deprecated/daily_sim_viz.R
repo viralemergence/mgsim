@@ -1,4 +1,4 @@
-library(qs)
+library(qs2)
 library(tidyverse)
 library(gganimate)
 library(paletteer)
@@ -11,9 +11,11 @@ sim <- 12
 
 # Load data
 round1 <- paste0("Data/Output/Round 1 daily/sample_", sim, "_results.qs") %>%
-  here() |> qread()
+  here() |>
+  qread()
 round2 <- paste0("Data/Output/Round 2 daily/sample_", sim, "_results.qs") %>%
-  here() |> qread()
+  here() |>
+  qread()
 region <- here("Data/Input/finch_region.qs") |> qread()
 years <- c(1940:2016)
 basemap <- rnaturalearth::ne_coastline() |>
@@ -22,13 +24,18 @@ basemap <- rnaturalearth::ne_coastline() |>
 
 #### Abundance visualization ####
 # Assemble abundance
-full_sim_abundance <- abind(round1$abundance[, 6:58, ],
-                            round2$abundance[, 1:23, ], along = 2)
+full_sim_abundance <- abind(
+  round1$abundance[, 6:58, ],
+  round2$abundance[, 1:23, ],
+  along = 2
+)
 season <- c(0, 0.5)
 # Create a data.frame with the correct x, y, z coordinates
-df <- expand.grid(Population = 1:dim(full_sim_abundance)[1],
-                  y = 1:dim(full_sim_abundance)[2],
-                  z = 1:dim(full_sim_abundance)[3])
+df <- expand.grid(
+  Population = 1:dim(full_sim_abundance)[1],
+  y = 1:dim(full_sim_abundance)[2],
+  z = 1:dim(full_sim_abundance)[3]
+)
 
 # Convert the data.frame to a data.table
 dt <- as.data.table(df)
@@ -59,9 +66,11 @@ infected <- round2$abundance_segments$stage_1_compartment_2 +
   round2$abundance_segments$stage_2_compartment_4
 filler <- array(0, dim = c(6355, 53, 2))
 full_sim_infected <- abind(filler, infected, along = 2)
-df <- expand.grid(Infected = 1:dim(full_sim_infected)[1],
-                  y = 1:dim(full_sim_infected)[2],
-                  z = 1:dim(full_sim_infected)[3])
+df <- expand.grid(
+  Infected = 1:dim(full_sim_infected)[1],
+  y = 1:dim(full_sim_infected)[2],
+  z = 1:dim(full_sim_infected)[3]
+)
 dt[, Presence := Abundance > 0]
 dt[, Infected := full_sim_infected[cbind(df$Infected, df$y, df$z)]]
 dt[, Prevalence := Infected / Abundance]

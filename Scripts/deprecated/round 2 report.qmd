@@ -7,7 +7,7 @@ editor: visual
 
 ```{r setup, include = F}
 library(poems)
-library(qs)
+library(qs2)
 library(tidyverse)
 library(furrr)
 library(sf)
@@ -16,7 +16,7 @@ library(cowplot)
 library(paletteer)
 plan(multisession, workers = 2)
 results_dir <- here::here("Data/Output/Round 2")
-data.dir <- "~/Documents/Very_Large_Data"
+data.dir <- "~/Documents/Very_Large_Data/mgsim"
 region <- here::here("Data/Input/finch_region.qs") |> qread()
 proj_crs <- "+proj=aea +lon_0=-94.5 +lat_1=21.5 +lat_2=47.5 +lat_0=34.5 +datum=WGS84 +units=m +no_defs"
 wgs84 <- "GEOGCRS[\"WGS 84\",\n    DATUM[\"World Geodetic System 1984\",\n        ELLIPSOID[\"WGS 84\",6378137,298.257223563,\n            LENGTHUNIT[\"metre\",1]],\n        ID[\"EPSG\",6326]],\n    PRIMEM[\"Greenwich\",0,\n        ANGLEUNIT[\"degree\",0.0174532925199433],\n        ID[\"EPSG\",8901]],\n    CS[ellipsoidal,2],\n        AXIS[\"longitude\",east,\n            ORDER[1],\n            ANGLEUNIT[\"degree\",0.0174532925199433,\n                ID[\"EPSG\",9122]]],\n        AXIS[\"latitude\",north,\n            ORDER[2],\n            ANGLEUNIT[\"degree\",0.0174532925199433,\n                ID[\"EPSG\",9122]]]]"
@@ -52,9 +52,9 @@ prevalences <- list.files(results_dir, pattern = "qs", full.names = TRUE) |>
     return(prevalence[23, 2])
   })
 print(paste0("Out of ", length(survival), " simulations, ", sum(survival), " survived to 2016."))
-ggplot(data = NULL, aes(x = prevalences |> keep(\(x) is.finite(x)) |> 
+ggplot(data = NULL, aes(x = prevalences |> keep(\(x) is.finite(x)) |>
                           flatten_int())) +
-  geom_histogram() + 
+  geom_histogram() +
   xlab("Prevalence in 2016") + ylab("Number of Simulations")
 ```
 
@@ -79,9 +79,9 @@ time_series_list <- list.files(results_dir, pattern = "qs", full.names = TRUE) |
     )
     return(time_series)
   })
-of_interest <- time_series_list |> map(\(x) pull(x, recovered)) |> 
+of_interest <- time_series_list |> map(\(x) pull(x, recovered)) |>
   map_int(sum) |> map_lgl(\(x) x > 0)
-time_series_list |> keep(of_interest) |> sample(5) |> 
+time_series_list |> keep(of_interest) |> sample(5) |>
   map(\(x) ggplot(x, aes(x = time, y = infected, group = season)) +
        geom_line(aes(color = factor(season))) +
        geom_line(aes(y = recovered), color = "black") +

@@ -9,7 +9,8 @@ animate_sim <- function(
   region,
   years = 1940:2016,
   burn_in = 0,
-  remove_outliers = FALSE
+  remove_outliers = FALSE,
+  legend_title = "Abundance"
 ) {
   if (burn_in > 0) {
     arr <- array[,, burn_in:dim(array)[3]]
@@ -49,6 +50,7 @@ animate_sim <- function(
   anim <- ggplot() +
     geom_sf(data = basemap) +
     geom_tile(data = dt, mapping = aes(x, y, fill = Abundance)) +
+    labs(fill = legend_title) +
     scale_fill_viridis_c(
       labels = scales::label_comma(),
       na.value = "transparent",

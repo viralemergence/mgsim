@@ -15,14 +15,14 @@ library(paletteer)
 library(cowplot)
 library(landscapemetrics)
 library(here)
-library(qs)
+library(qs2)
 library(tidyterra)
 bbox <- extent(-128, -61, 15, 54)
 proj_crs <- "+proj=aea +lon_0=-94.5 +lat_1=21.5 +lat_2=47.5 +lat_0=34.5 +datum=WGS84 +units=m +no_defs"
-bioclim1940 <- rast("~/Documents/Very_Large_Data/ERA5/BioClim_1940.nc")
+bioclim1940 <- rast("~/Documents/Very_Large_Data/mgsim/era5_raw/BioClim_1940.nc")
 bioclim1940_proj <- project(bioclim1940, proj_crs)
-template_raster <- rast("/Users/caryinstitute/Documents/Very_Large_Data/baseline/zip/1940AD_pop/uopp_1940AD.asc") %>% 
-  project(bioclim1940_proj) %>% 
+template_raster <- rast("~/Documents/Very_Large_Data/mgsim/hyde_3.2/zip/1940AD_pop/uopp_1940AD.asc") %>%
+  project(bioclim1940_proj) %>%
   crop(bioclim1940_proj)
 ```
 
@@ -43,8 +43,8 @@ My template raster looks great, except that it has islands, where I know there a
 ```{r create region object}
 template_raster[!is.na(template_raster)] <- 1
 template_raster[is.na(template_raster)] <- 0
-patch_raster <- template_raster %>% get_patches(class = 1) %>% 
-  .[[1]] %>% .[[1]] %>% 
+patch_raster <- template_raster %>% get_patches(class = 1) %>%
+  .[[1]] %>% .[[1]] %>%
   mask(bioclim1940_proj[[13]])
 patch_raster[patch_raster != 23] <- NA
 finch_region <- Region$new(template_raster = raster(patch_raster))
@@ -110,21 +110,21 @@ Here I will generate dispersals using some realistic values from my prior distri
 test_dispersal <- dispersal_gen$generate(input_values =
                                            list(dispersal_p = 0.5,
                                                 dispersal_r = 200))$dispersal_data
-dispersal_out <- test_dispersal[[1]] %>% group_by(source_pop) %>% 
-  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>% 
+dispersal_out <- test_dispersal[[1]] %>% group_by(source_pop) %>%
+  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>%
   right_join(rowid_to_column(finch_region$coordinates, "source_pop"))
-dispersal_in <- test_dispersal[[1]] %>% group_by(target_pop) %>% 
-  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>% 
+dispersal_in <- test_dispersal[[1]] %>% group_by(target_pop) %>%
+  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>%
   right_join(rowid_to_column(finch_region$coordinates, "target_pop"))
 ggplot(dispersal_out, aes(x, y, fill = avg_dispersal_rate)) +
-  geom_tile() + 
-  scale_fill_paletteer_c(`"pals::ocean.speed"`, 
+  geom_tile() +
+  scale_fill_paletteer_c(`"pals::ocean.speed"`,
                          name = "Average\nOutward\nDispersal",
                          limits = c(0, 0.02)) +
   theme_map()
 ggplot(dispersal_in, aes(x, y, fill = avg_dispersal_rate)) +
-  geom_tile() + 
-  scale_fill_paletteer_c(`"pals::ocean.speed"`, 
+  geom_tile() +
+  scale_fill_paletteer_c(`"pals::ocean.speed"`,
                          name = "Average\nInward\nDispersal",
                          limits = c(0, 0.02)) +
   theme_map()
@@ -143,21 +143,21 @@ urban_friction_dispersal$distance_data <- qread(here("Data/Input/urban_friction_
 test_dispersal <- urban_friction_dispersal$generate(input_values =
                                            list(dispersal_p = 0.5,
                                                 dispersal_r = 300))$dispersal_data
-dispersal_out <- test_dispersal[[1]] %>% group_by(source_pop) %>% 
-  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>% 
+dispersal_out <- test_dispersal[[1]] %>% group_by(source_pop) %>%
+  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>%
   right_join(rowid_to_column(finch_region$coordinates, "source_pop"))
-dispersal_in <- test_dispersal[[1]] %>% group_by(target_pop) %>% 
-  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>% 
+dispersal_in <- test_dispersal[[1]] %>% group_by(target_pop) %>%
+  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>%
   right_join(rowid_to_column(finch_region$coordinates, "target_pop"))
 ggplot(dispersal_out, aes(x, y, fill = avg_dispersal_rate)) +
-  geom_tile() + 
-  scale_fill_paletteer_c(`"pals::ocean.speed"`, 
+  geom_tile() +
+  scale_fill_paletteer_c(`"pals::ocean.speed"`,
                          name = "Average\nOutward\nDispersal",
                          limits = c(0, 0.012)) +
   theme_map()
 ggplot(dispersal_in, aes(x, y, fill = avg_dispersal_rate)) +
-  geom_tile() + 
-  scale_fill_paletteer_c(`"pals::ocean.speed"`, 
+  geom_tile() +
+  scale_fill_paletteer_c(`"pals::ocean.speed"`,
                          name = "Average\nInward\nDispersal",
                          limits = c(0, 0.012)) +
   theme_map()
@@ -185,21 +185,21 @@ elevation_friction_dispersal$distance_data <- qread(here("Data/Input/elevation_f
 test_dispersal <- elevation_friction_dispersal$generate(input_values =
                                            list(dispersal_p = 0.5,
                                                 dispersal_r = 500))$dispersal_data
-dispersal_out <- test_dispersal[[1]] %>% group_by(source_pop) %>% 
-  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>% 
+dispersal_out <- test_dispersal[[1]] %>% group_by(source_pop) %>%
+  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>%
   right_join(rowid_to_column(finch_region$coordinates, "source_pop"))
-dispersal_in <- test_dispersal[[1]] %>% group_by(target_pop) %>% 
-  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>% 
+dispersal_in <- test_dispersal[[1]] %>% group_by(target_pop) %>%
+  summarise(avg_dispersal_rate = mean(dispersal_rate)) %>%
   right_join(rowid_to_column(finch_region$coordinates, "target_pop"))
 ggplot(dispersal_out, aes(x, y, fill = avg_dispersal_rate)) +
-  geom_tile() + 
-  scale_fill_paletteer_c(`"pals::ocean.speed"`, 
+  geom_tile() +
+  scale_fill_paletteer_c(`"pals::ocean.speed"`,
                          name = "Average\nOutward\nDispersal",
                          limits = c(0, 0.025)) +
   theme_map()
 ggplot(dispersal_in, aes(x, y, fill = avg_dispersal_rate)) +
-  geom_tile() + 
-  scale_fill_paletteer_c(`"pals::ocean.speed"`, 
+  geom_tile() +
+  scale_fill_paletteer_c(`"pals::ocean.speed"`,
                          name = "Average\nInward\nDispersal",
                          limits = c(0, 0.02)) +
   theme_map()
@@ -259,8 +259,8 @@ dispersal_standard <- population_dispersal(
       simulator = SimulatorReference$new()
     )
 set.seed(21343)
-random_cell <- finch_region$coordinates %>% 
-  rownames_to_column("cell") %>% mutate(across(everything(), as.numeric)) %>% 
+random_cell <- finch_region$coordinates %>%
+  rownames_to_column("cell") %>% mutate(across(everything(), as.numeric)) %>%
   sample_n(1)
 ggplot() +
   geom_spatraster(data = template_raster > 0) +
@@ -282,16 +282,16 @@ for (i in 1:78) {
     occupied_indices = which(stage_abundance[[i]] > 0)
   )
 }
-no_dd_test <- stage_abundance %>% 
-  .[round(seq(1, 78, length.out = 6))] %>% 
-  map(as.vector) %>% 
-  map(~finch_region$raster_from_values(.)) %>% 
+no_dd_test <- stage_abundance %>%
+  .[round(seq(1, 78, length.out = 6))] %>%
+  map(as.vector) %>%
+  map(~finch_region$raster_from_values(.)) %>%
   map(rast) %>% rast()
 names(no_dd_test) <- 1940:2017 %>% .[round(seq(1, 78, length.out = 6))]
 ggplot() +
   stat_spatraster(data = no_dd_test, aes(fill = after_stat(value))) +
   geom_point(random_cell, mapping = aes(x, y), col = "red", shape = 4) +
-  scale_fill_gradient(trans = "pseudo_log", na.value = NA, 
+  scale_fill_gradient(trans = "pseudo_log", na.value = NA,
                        breaks = c(0, 1000, 10000, 100000),
                        labels = c(0, 1000, 10000, "100000"),
                        name = "Abundance", low = "#8DC5B2", high = "#002D3B") +
@@ -331,15 +331,15 @@ for (i in 1:78) {
     occupied_indices = which(stage_abundance[[i]] > 0)
   )
 }
-source_density_test <- stage_abundance %>% 
-  .[round(seq(1, 78, length.out = 6))] %>% 
-  map(as.vector) %>% 
-  map(~finch_region$raster_from_values(.)) %>% 
+source_density_test <- stage_abundance %>%
+  .[round(seq(1, 78, length.out = 6))] %>%
+  map(as.vector) %>%
+  map(~finch_region$raster_from_values(.)) %>%
   map(rast) %>% rast()
 names(source_density_test) <- 1940:2017 %>% .[round(seq(1, 78, length.out = 6))]
 ggplot() +
   stat_spatraster(data = source_density_test, aes(fill = after_stat(value))) +
-  scale_fill_viridis_c(trans = "pseudo_log", na.value = NA, 
+  scale_fill_viridis_c(trans = "pseudo_log", na.value = NA,
                        breaks = c(0, 1000, 10000, 100000),
                        labels = c(0, 1000, 10000, "100000")) +
   facet_wrap(~lyr)
@@ -379,15 +379,15 @@ for (i in 1:78) {
     occupied_indices = which(stage_abundance[[i]] > 0)
   )
 }
-target_density_test <- stage_abundance %>% 
-  .[round(seq(1, 78, length.out = 6))] %>% 
-  map(as.vector) %>% 
-  map(~finch_region$raster_from_values(.)) %>% 
+target_density_test <- stage_abundance %>%
+  .[round(seq(1, 78, length.out = 6))] %>%
+  map(as.vector) %>%
+  map(~finch_region$raster_from_values(.)) %>%
   map(rast) %>% rast()
 names(target_density_test) <- 1940:2017 %>% .[round(seq(1, 78, length.out = 6))]
 ggplot() +
   stat_spatraster(data = target_density_test, aes(fill = after_stat(value))) +
-  scale_fill_viridis_c(trans = "pseudo_log", na.value = NA, 
+  scale_fill_viridis_c(trans = "pseudo_log", na.value = NA,
                        breaks = c(0, 1000, 10000, 100000),
                        labels = c(0, 1000, 10000, "100000")) +
   facet_wrap(~lyr)
@@ -427,15 +427,15 @@ for (i in 1:78) {
     occupied_indices = which(stage_abundance[[i]] > 0)
   )
 }
-both_test <- stage_abundance %>% 
-  .[round(seq(1, 78, length.out = 6))] %>% 
-  map(as.vector) %>% 
-  map(~finch_region$raster_from_values(.)) %>% 
+both_test <- stage_abundance %>%
+  .[round(seq(1, 78, length.out = 6))] %>%
+  map(as.vector) %>%
+  map(~finch_region$raster_from_values(.)) %>%
   map(rast) %>% rast()
 names(both_test) <- 1940:2017 %>% .[round(seq(1, 78, length.out = 6))]
 ggplot() +
   stat_spatraster(data = both_test, aes(fill = after_stat(value))) +
-  scale_fill_viridis_c(trans = "pseudo_log", na.value = NA, 
+  scale_fill_viridis_c(trans = "pseudo_log", na.value = NA,
                        breaks = c(0, 1000, 10000, 100000),
                        labels = c(0, 1000, 10000, "100000")) +
   facet_wrap(~lyr)

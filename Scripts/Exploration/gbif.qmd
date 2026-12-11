@@ -17,16 +17,16 @@ library(tidyverse)
 library(gganimate)
 library(vroom)
 library(here)
-# hofi_sample <- vroom("~/Documents/Very Large Data/0263080-230224095556074.csv") %>% 
-#   setNames(tolower(names(.))) %>% 
+# hofi_sample <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/gbif_hofi_occurrences_2023.csv") %>%
+#   setNames(tolower(names(.))) %>%
 #   filter(!coordinateuncertaintyinmeters %in% c(301,3036,999,9999)) %>%
 #   filter(!decimallatitude == 0 | !decimallongitude == 0) %>%
-#   cc_cen(buffer = 2000) %>% # remove country centroids within 2km 
+#   cc_cen(buffer = 2000) %>% # remove country centroids within 2km
 #   cc_cap(buffer = 2000) %>% # remove capitals centroids within 2km
-#   cc_inst(buffer = 2000) %>% # remove zoo and herbaria within 2km 
-#   cc_sea() %>% # remove from ocean 
+#   cc_inst(buffer = 2000) %>% # remove zoo and herbaria within 2km
+#   cc_sea() %>% # remove from ocean
 #   distinct(decimallongitude,decimallatitude,specieskey,datasetkey, .keep_all = TRUE)
-hofi_sample <- vroom("~/Documents/Very_Large_Data/hofi_gbif_qc.tsv")
+hofi_sample <- vroom("~/Documents/Very_Large_Data/mgsim/sdm/hofi_gbif_qc.tsv")
 ```
 
 ## Intro
@@ -88,9 +88,9 @@ Here I will look at the changes in the range of the House Finch from 1940 to 199
 
 ```{r animated map}
 hofi_subset <- hofi_sample %>% filter(year < 1996, decimallatitude < 60, decimallongitude > -130)
-ani <- NA_map + 
+ani <- NA_map +
   geom_point(data = hofi_subset, aes(x = decimallongitude, y = decimallatitude)) +
-  coord_quickmap(xlim = c(-130, -50), ylim = c(NA, 60)) + 
+  coord_quickmap(xlim = c(-130, -50), ylim = c(NA, 60)) +
   theme_map() +
   labs(title = 'Year: {frame_time}') +
   transition_time(year) +

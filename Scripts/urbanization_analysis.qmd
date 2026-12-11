@@ -80,7 +80,7 @@ arr <- total_cases[, , 110:154]
 arr2 <- total_population_size[, , 110:154]
 years <- 1994:2016
 coords <- finch_region$region_raster |> raster::coordinates()
-dt <- expand.grid(y = 1:dim(arr)[2], x = 1:dim(arr)[1], z = 1:dim(arr)[3]) |> 
+dt <- expand.grid(y = 1:dim(arr)[2], x = 1:dim(arr)[1], z = 1:dim(arr)[3]) |>
   mutate(Cases = arr[cbind(x, y, z)],
          Population_size = arr2[cbind(x, y, z)])
 dt$Year <- years[round(dt$z / 2) + 1]
@@ -110,7 +110,7 @@ col_names <- 1:19 %>%
   append("urban") %>%
   flatten_chr()
 files2 <- list.files(
-  "~/Documents/Very_Large_Data/predictors/CHELSA",
+  "~/Documents/Very_Large_Data/mgsim/chelsa_predictors",
   pattern = "^predictors_.+",
   full.names = T
 ) %>%
@@ -130,8 +130,8 @@ extracted <- dt |>
     .options = furrr_options(seed = T)
   ) %>%
   map(~ set_names(., col_names)) %>%
-  list_rbind(names_to = "Year") |> 
-  select(bio1, bio4, urban) |> 
+  list_rbind(names_to = "Year") |>
+  select(bio1, bio4, urban) |>
   bind_cols(dt)
 ```
 
@@ -140,7 +140,7 @@ extracted <- dt |>
 Now I will implement a machine learning algorithm to investigate the relationship between the predictors and number of MG cases.
 
 ```{r machine_learning}
-analysis_input <- extracted |> 
+analysis_input <- extracted |>
     select(bio1, bio4, urban, Cases, Year, Distance_from_index_case, Season) |>
     mutate(Season = if_else(Season %% 0.5 == 0, "Winter", "Summer")) |>
     mutate(Season = factor(Season, levels = c("Winter", "Summer"))) |>
@@ -149,7 +149,7 @@ urb_split <- initial_split(analysis_input, strata = "Cases")
 urb_train <- training(urb_split)
 urb_test <- testing(urb_split)
 urb_recipe <- recipe(Cases ~ ., data = urb_train) |>
-    step_normalize(-Season, -all_outcomes()) |> 
+    step_normalize(-Season, -all_outcomes()) |>
     step_dummy(Season)
 tune_spec <- boost_tree(
     # tuned already to save time
@@ -157,7 +157,7 @@ tune_spec <- boost_tree(
     set_engine("xgboost") |>
     set_mode("regression")
 # urb_folds <- vfold_cv(urb_train, v = 5, strata = "Cases")
-# urb_tune <- workflow() |> 
+# urb_tune <- workflow() |>
 #     add_recipe(urb_recipe) |>
 #     add_model(tune_spec) |>
 #     tune_grid(
@@ -174,9 +174,9 @@ best_tree <- list(
     mtry = 8,
     learn_rate = 0.210
 )
-final_wf_urb <- workflow() |> 
+final_wf_urb <- workflow() |>
   add_model(tune_spec) |>
-  add_recipe(urb_recipe) |> 
+  add_recipe(urb_recipe) |>
   finalize_workflow(best_tree)
 final_fit_urb <- final_wf_urb |> last_fit(urb_split, metrics = metric_set(mae, rsq))
 final_fit_urb |> collect_metrics()
@@ -187,8 +187,8 @@ The MAE is large, though we are dealing with some very large numbers in the numb
 ```{r explainer}
 urb_explainer <- explain_tidymodels(final_fit_urb$.workflow[[1]], y = urb_test$Cases, data = urb_test |> select(bio1, bio4, urban, Year, Distance_from_index_case, Season))
 urb_explainer |> variable_importance() |> plot()
-urb_explainer %>% 
-  model_profile(variables = "urban", N = 2000) %>% 
+urb_explainer %>%
+  model_profile(variables = "urban", N = 2000) %>%
   plot() + ggtitle("Partial dependence profile for urbanization")
 ```
 
@@ -197,7 +197,7 @@ This has the same threshold effect that urbanization has on habitat suitability 
 ## Controlling for population size
 
 ```{r prevalence_model}
-analysis_input <- extracted |> 
+analysis_input <- extracted |>
     select(bio1, bio4, urban, Population_size, Cases, Year, Distance_from_index_case, Season) |>
     mutate(Season = if_else(Season %% 0.5 == 0, "Winter", "Summer")) |>
     mutate(Season = factor(Season, levels = c("Winter", "Summer"))) |>
@@ -206,7 +206,7 @@ urb_split <- initial_split(analysis_input, strata = "Cases")
 urb_train <- training(urb_split)
 urb_test <- testing(urb_split)
 urb_recipe <- recipe(Cases ~ ., data = urb_train) |>
-    step_normalize(-Season, -all_outcomes()) |> 
+    step_normalize(-Season, -all_outcomes()) |>
     step_dummy(Season)
 tune_spec <- boost_tree(
     # tuned already to save time
@@ -214,7 +214,7 @@ tune_spec <- boost_tree(
     set_engine("xgboost") |>
     set_mode("regression")
 # urb_folds <- vfold_cv(urb_train, v = 5, strata = "Cases")
-# urb_tune <- workflow() |> 
+# urb_tune <- workflow() |>
 #     add_recipe(urb_recipe) |>
 #     add_model(tune_spec) |>
 #     tune_grid(
@@ -231,9 +231,9 @@ best_tree <- list(
     mtry = 8,
     learn_rate = 0.210
 )
-final_wf_urb <- workflow() |> 
+final_wf_urb <- workflow() |>
   add_model(tune_spec) |>
-  add_recipe(urb_recipe) |> 
+  add_recipe(urb_recipe) |>
   finalize_workflow(best_tree)
 final_fit_urb <- final_wf_urb |> last_fit(urb_split, metrics = metric_set(mae, rsq))
 final_fit_urb |> collect_metrics()
@@ -244,8 +244,8 @@ The R-squared is much higher in this analysis that includes population size as a
 ```{r explainer2}
 urb_explainer <- explain_tidymodels(final_fit_urb$.workflow[[1]], y = urb_test$Cases, data = urb_test |> select(bio1, bio4, urban, Year, Distance_from_index_case, Season, Population_size))
 urb_explainer |> variable_importance() |> plot()
-urb_explainer %>% 
-  model_profile(variables = "urban", N = 2000) %>% 
+urb_explainer %>%
+  model_profile(variables = "urban", N = 2000) %>%
   plot() + ggtitle("Partial dependence profile for urbanization")
 ```
 

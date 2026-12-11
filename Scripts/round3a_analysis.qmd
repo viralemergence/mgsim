@@ -1,4 +1,5 @@
 ---
+anim---
 title: "mgsim: Round 3a Analysis"
 author: "July Pilowsky"
 format: html
@@ -21,13 +22,14 @@ library(furrr)
 library(bayestestR)
 library(qs2)
 library(epizootic)
-plan(multicore)
+plan(multisession)
 source(here("Scripts/validation_metric_functions.R"))
 source(here("Scripts/convenience_functions.R"))
 source(here("Scripts/animate_sim.R"))
 source(here("Scripts/pp_check.R"))
-set_trust_promises(TRUE)
-region <- qread(here("Data/Input/finch_region.qs"))
+region <- qs_read(here("Data/Input/finch_region.qs2"))
+region_raster <- region$region_raster
+region_raster[which(!is.na(raster::values(region_raster)))] <- 1
 round2_metrics <- read_csv(here("Data/Validation/round2c_validation_metrics.csv"))
 trend_metrics2 <- read_csv(here("Data/Validation/round2c_trend_metrics.csv")) |>
     pivot_longer(everything(), names_to = c("metric", "sim"), names_sep = "\\.\\.\\.")
@@ -49,8 +51,6 @@ trend_metrics3a <- read_csv(here("Data/Validation/round3a_trend_metrics.csv")) |
     pivot_longer(everything(), names_to = c("metric", "sim"), names_sep = "\\.\\.\\.")
 round3a_metrics$hm_trend_1970[round3a_metrics$dc] <- trend_metrics3a |> filter(metric == "penalty1970") |> pull(value)
 round3a_metrics$hm_trend_1993[round3a_metrics$dc] <- trend_metrics3a |> filter(metric == "penalty1993") |> pull(value)
-region_raster <- finch_region$region_raster
-region_raster[which(!is.na(raster::values(region_raster)))] <- 1
 ```
 
 # What is my goal in Round 3a of simulation?
@@ -119,7 +119,7 @@ abc31 <- abc(param = round3a_priors[round3a_metrics$dc,],
               target = rep(0, 2),
              tol = 0.01,
              method = "neuralnet")
-qsave(abc31, here("Data/Validation/abc_round3a.qs"))
+qs_save(abc31, here("Data/Validation/abc_round3a.qs2"))
 head(abc31$ss, 10)
 selected_samples_3 <- round3a_priors |>
   rowid_to_column("sample") |>
@@ -137,7 +137,9 @@ This simulation doesn't look bad, though I definitely need to talk with house fi
 
 ```{r animate_recovered_adults, warning = F}
 ensemble_ra <- ensemble_mean(selected_samples_3, abc31$weights, "Ra", here("Data/Output/Round3a"))
+results <- process_sims(selected_samples_3, abc31$weights, here("Data/Output/Round3a"))
 animate_sim(ensemble_ra, region, years = 1994:2016, burn_in = 111)
+animate_sim(results$prevalence, region, years = 1994:2016, burn_in = 111, legend_title = "Prevalence")
 ```
 
 The disease dynamics look really cool here, though!
